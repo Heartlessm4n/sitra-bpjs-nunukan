@@ -1,0 +1,9 @@
+{
+    "name": "rofiq/sitra-bpjs-backend",
+    "description": "REST API Backend SITRA-BPJS Kesehatan Kantor Kabupaten Nunukan",
+    "type": "project",
+    "require": {
+        "php": ">=8.4",
+        "vlucas/phpdotenv": "^5.6"
+    }
+}

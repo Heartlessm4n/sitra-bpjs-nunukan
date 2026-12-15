@@ -3,300 +3,659 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SITRA-BPJS Kesehatan Nunukan</title>
-    <!-- Font Awesome CDN untuk Ikon Vektor Antarmuka -->
+    <title>SITRA - BPJS Kesehatan Kab. Nunukan</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="styles.css?v=20261215o">
 </head>
 <body>
 
-    <!-- Header Navigation Bar -->
-    <header class="navbar">
-        <div class="nav-container">
-            <div class="brand">
-                <div class="brand-logo-img-wrapper">
-                    <img src="assets/logo-sitra.png" alt="Logo SITRA" class="brand-logo-img">
-                </div>
-
-                <div class="brand-divider"></div>
-
-                <div class="brand-text">
-                    <h1>BPJS Kesehatan</h1>
-                    <p>Sistem Registrasi & Evaluasi Sosialisasi Terpadu - Kab. Nunukan</p>
+    <!-- HALAMAN GATE LOGIN & DAFTAR -->
+    <section class="auth-gate" data-auth-gate aria-label="Masuk atau Daftar Akun SITRA">
+        <div class="auth-card">
+            <div class="auth-brand">
+                <img src="assets/logo-sitra.png" alt="Logo SITRA">
+                <div>
+                    <h1>SITRA BPJS Kesehatan</h1>
+                    <p>Kantor Kabupaten Nunukan</p>
                 </div>
             </div>
 
-            <div class="nav-controls">
-                <button id="theme-button" type="button" class="btn-theme">
+            <div class="auth-tabs" role="tablist">
+                <button type="button" class="auth-tab-btn is-active" data-auth-mode="login">
+                    Masuk
+                </button>
+                <button type="button" class="auth-tab-btn" data-auth-mode="register">
+                    Daftar Akun
+                </button>
+            </div>
+
+            <p class="auth-success-text" data-register-success aria-live="polite"></p>
+
+            <!-- Panel Login -->
+            <div data-auth-panel="login">
+                <form data-login-form class="auth-stack" novalidate>
+                    <div class="form-group">
+                        <label for="gate-login-email">Email</label>
+                        <input
+                            id="gate-login-email"
+                            type="email"
+                            name="email"
+                            placeholder="nama@email.com"
+                            autocomplete="username"
+                            required
+                        >
+                    </div>
+                    <div class="form-group">
+                        <label for="gate-login-password">Password</label>
+                        <input
+                            id="gate-login-password"
+                            type="password"
+                            name="password"
+                            placeholder="Masukkan password"
+                            autocomplete="current-password"
+                            required
+                        >
+                    </div>
+                    <button type="submit" class="btn-submit">
+                        <i class="fa-solid fa-right-to-bracket"></i>
+                        <span>Masuk ke Aplikasi</span>
+                    </button>
+                </form>
+                <p data-login-error class="error-text" role="alert" aria-live="polite"></p>
+            </div>
+
+            <!-- Panel Daftar Akun Baru -->
+            <div data-auth-panel="register" style="display: none;">
+                <form data-register-form class="auth-stack" novalidate>
+                    <div class="form-group">
+                        <label for="reg-nama">Nama Lengkap</label>
+                        <input
+                            id="reg-nama"
+                            type="text"
+                            name="nama"
+                            placeholder="Nama lengkap Anda"
+                            required
+                        >
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-email">Email</label>
+                        <input
+                            id="reg-email"
+                            type="email"
+                            name="email"
+                            placeholder="nama@email.com"
+                            autocomplete="email"
+                            required
+                        >
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-password">Password (min. 6 karakter)</label>
+                        <input
+                            id="reg-password"
+                            type="password"
+                            name="password"
+                            placeholder="Buat password"
+                            autocomplete="new-password"
+                            minlength="6"
+                            required
+                        >
+                    </div>
+                    <button type="submit" class="btn-submit">
+                        <i class="fa-solid fa-user-plus"></i>
+                        <span>Daftar Sekarang</span>
+                    </button>
+                </form>
+                <p data-register-error class="error-text" role="alert" aria-live="polite"></p>
+            </div>
+        </div>
+    </section>
+
+    <!-- APLIKASI UTAMA -->
+    <div class="app-layout" style="display: none;">
+
+        <!-- SIDEBAR (DESKTOP ONLY) -->
+        <aside class="sidebar" id="main-sidebar">
+            <div>
+                <div class="sidebar-brand" id="brand-logo" role="button" tabindex="0" title="Klik logo untuk buka/tutup sidebar" aria-label="Klik logo untuk buka atau tutup sidebar">
+                    <div class="brand-logo-img-wrapper">
+                        <img src="assets/logo-sitra.png" alt="Logo SITRA" class="brand-logo-img">
+                    </div>
+                    <div class="brand-text">
+                        <h1>SITRA</h1>
+                        <span class="brand-subtitle">BPJS Kesehatan</span>
+                        <p>Kab. Nunukan</p>
+                    </div>
+                </div>
+
+                <nav class="sidebar-menu" aria-label="Menu Utama Desktop">
+                    <button class="tab-btn active" data-tab="tab-dashboard" type="button" title="Dashboard Utama">
+                        <i class="fa-solid fa-chart-pie"></i>
+                        <span>Dashboard Utama</span>
+                    </button>
+                    <button class="tab-btn" data-tab="tab-katalog" type="button" title="Katalog & Agenda">
+                        <i class="fa-solid fa-calendar-days"></i>
+                        <span>Katalog &amp; Agenda</span>
+                    </button>
+                    <button class="tab-btn" data-tab="tab-pengajuan" type="button" data-user-only title="Pengajuan Kegiatan">
+                        <i class="fa-solid fa-file-circle-plus"></i>
+                        <span>Pengajuan Kegiatan</span>
+                    </button>
+                    <button class="tab-btn" data-tab="tab-presensi" type="button" data-user-only title="Presensi & Evaluasi">
+                        <i class="fa-solid fa-clipboard-user"></i>
+                        <span>Presensi &amp; Evaluasi</span>
+                    </button>
+                    <button class="tab-btn" data-tab="tab-admin-rekap" type="button" data-requires-admin style="display: none;" title="Kelola & Rekap Admin">
+                        <i class="fa-solid fa-user-gear"></i>
+                        <span>Kelola &amp; Rekap Admin</span>
+                    </button>
+                </nav>
+            </div>
+
+            <div class="sidebar-footer">
+                <div class="account-menu-anchor">
+                    <button
+                        type="button"
+                        class="sidebar-account-btn"
+                        data-account-menu-toggle
+                        aria-expanded="false"
+                        aria-haspopup="menu"
+                        title="Menu Akun & Keluar"
+                    >
+                        <span class="account-avatar-badge" data-account-avatar>
+                            <i class="fa-solid fa-user"></i>
+                        </span>
+                        <span class="sidebar-account-text" data-auth-badge>Memeriksa sesi...</span>
+                        <i class="fa-solid fa-chevron-up account-caret"></i>
+                    </button>
+
+                    <div class="account-popover" data-account-popover role="menu">
+                        <div class="account-popover-header">
+                            <span class="account-popover-role" data-account-role-label>Sesi Pengguna</span>
+                            <strong class="account-popover-name" data-account-name-label>Memeriksa sesi...</strong>
+                        </div>
+                        <button type="button" class="account-popover-action login-action" data-mobile-login-btn>
+                            <i class="fa-solid fa-right-to-bracket"></i>
+                            <span>Masuk / Ganti Akun</span>
+                        </button>
+                        <button type="button" class="account-popover-action logout-action" data-logout-btn>
+                            <i class="fa-solid fa-right-from-bracket"></i>
+                            <span>Keluar dari Akun</span>
+                        </button>
+                    </div>
+                </div>
+
+                <button type="button" class="btn-theme-sidebar" data-theme-toggle title="Ganti Tema">
                     <i class="fa-solid fa-moon theme-icon"></i>
                     <span class="theme-text">Mode Gelap</span>
                 </button>
+
+                <div class="sidebar-copyright">
+                    <strong>SITRA</strong> &bull; 2026
+                </div>
             </div>
-        </div>
-    </header>
+        </aside>
 
-    <main class="container">
+        <!-- MAIN CONTENT AREA -->
+        <main class="main-content">
+            <header class="top-header">
+                <div class="header-left">
+                    <div class="header-title">
+                        <h2>Sistem Registrasi &amp; Evaluasi Sosialisasi Terpadu</h2>
+                        <p>BPJS Kesehatan Kantor Kabupaten Nunukan</p>
+                    </div>
+                </div>
 
-        <!-- Tab Navigation Menu -->
-        <nav class="tab-navigation">
-            <button class="tab-btn active" data-tab="tab-dashboard">
-                <i class="fa-solid fa-chart-pie"></i> Dashboard Utama
+                <!-- LONCENG NOTIFIKASI USER (KANAN ATAS SEJAJAR JUDUL) -->
+                <div class="header-right-desktop" data-user-only>
+                    <button
+                        type="button"
+                        class="header-bell-btn"
+                        id="btn-header-bell"
+                        aria-label="Notifikasi"
+                        title="Notifikasi"
+                    >
+                        <i class="fa-solid fa-bell"></i>
+                        <span class="bell-badge is-empty" data-notif-count-label>0</span>
+                    </button>
+                </div>
+
+                <!-- KONTROL AKUN & TEMA MOBILE -->
+                <div class="topbar-right mobile-only-bar">
+                    <button
+                        type="button"
+                        class="header-bell-btn"
+                        id="btn-mobile-bell"
+                        data-user-only
+                        aria-label="Notifikasi"
+                        title="Notifikasi"
+                    >
+                        <i class="fa-solid fa-bell"></i>
+                        <span class="bell-badge is-empty" data-notif-count-label>0</span>
+                    </button>
+
+                    <button
+                        type="button"
+                        class="mobile-account-chip"
+                        data-account-menu-toggle
+                        aria-expanded="false"
+                        aria-haspopup="menu"
+                    >
+                        <span class="account-avatar-badge" data-account-avatar>
+                            <i class="fa-solid fa-user"></i>
+                        </span>
+                        <span class="mobile-account-label" data-auth-badge>Memeriksa sesi...</span>
+                        <i class="fa-solid fa-chevron-down account-caret"></i>
+                    </button>
+
+                    <div class="mobile-header-actions">
+                        <button type="button" class="btn-icon-top" data-theme-toggle aria-label="Ganti tema gelap atau terang">
+                            <i class="fa-solid fa-moon theme-icon"></i>
+                        </button>
+                        <button type="button" class="btn-mobile-auth" data-mobile-login-btn>
+                            <i class="fa-solid fa-right-to-bracket"></i>
+                            <span>Masuk</span>
+                        </button>
+                        <button type="button" class="btn-mobile-logout" data-logout-btn>
+                            <i class="fa-solid fa-right-from-bracket"></i>
+                            <span>Keluar</span>
+                        </button>
+                    </div>
+
+                    <div class="account-popover mobile-popover" data-account-popover role="menu">
+                        <div class="account-popover-header">
+                            <span class="account-popover-role" data-account-role-label>Sesi Pengguna</span>
+                            <strong class="account-popover-name" data-account-name-label>Memeriksa sesi...</strong>
+                        </div>
+                        <button type="button" class="account-popover-action login-action" data-mobile-login-btn>
+                            <i class="fa-solid fa-right-to-bracket"></i>
+                            <span>Masuk / Ganti Akun</span>
+                        </button>
+                        <button type="button" class="account-popover-action logout-action" data-logout-btn>
+                            <i class="fa-solid fa-right-from-bracket"></i>
+                            <span>Keluar dari Akun</span>
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <!-- TAB 0: DASHBOARD UTAMA -->
+            <section id="tab-dashboard" class="tab-content active">
+                <div class="hero-banner">
+                    <div class="hero-content">
+                        <span class="hero-badge"><i class="fa-solid fa-shield-halved"></i> Dashboard Terpadu</span>
+                        <h2>Selamat Datang di SITRA-BPJS Nunukan</h2>
+                        <p>Sistem terpadu untuk pengelolaan jadwal sosialisasi JKN, presensi peserta, pengajuan acara, hingga monitoring agenda kegiatan di wilayah Kabupaten Nunukan.</p>
+                    </div>
+                </div>
+
+                <div class="panel-card">
+                    <div class="panel-header flex-between">
+                        <div>
+                            <h3>Ringkasan Rekapitulasi Evaluasi Sosialisasi</h3>
+                            <p>Indikator kinerja sosialisasi bulan ini &mdash; Kantor Kabupaten Nunukan</p>
+                        </div>
+                        <span class="badge">Realtime Data</span>
+                    </div>
+
+                    <div class="stats-grid">
+                        <div class="stat-card stat-emerald">
+                            <div class="stat-icon"><i class="fa-solid fa-calendar-check"></i></div>
+                            <div class="stat-info">
+                                <span class="stat-label">Total Kegiatan</span>
+                                <span id="stat-total-kegiatan" class="stat-value">0 Acara</span>
+                            </div>
+                        </div>
+
+                        <div class="stat-card stat-blue">
+                            <div class="stat-icon"><i class="fa-solid fa-users"></i></div>
+                            <div class="stat-info">
+                                <span class="stat-label">Total Peserta Terdaftar</span>
+                                <span id="stat-total-peserta" class="stat-value">0 Orang</span>
+                            </div>
+                        </div>
+
+                        <div class="stat-card stat-amber">
+                            <div class="stat-icon"><i class="fa-solid fa-brain"></i></div>
+                            <div class="stat-info">
+                                <span class="stat-label">Rata-Rata Skor Pemahaman</span>
+                                <span id="stat-skor-pemahaman" class="stat-value">0.0 <small>/ 5.0</small></span>
+                            </div>
+                        </div>
+
+                        <div class="stat-card stat-purple">
+                            <div class="stat-icon"><i class="fa-solid fa-star"></i></div>
+                            <div class="stat-info">
+                                <span class="stat-label">Rata-Rata Skor Kepuasan</span>
+                                <span id="stat-skor-kepuasan" class="stat-value">0.0 <small>/ 5.0</small></span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="panel-card">
+                    <div class="panel-header">
+                        <h3>Informasi Kegiatan Sosialisasi Berlangsung</h3>
+                    </div>
+
+                    <div class="info-layout">
+                        <div class="info-text">
+                            <h4 class="info-title">Edukasi Program JKN-KIS bagi Pekerja PT. Nunukan Jaya Lestari</h4>
+                            <p class="info-description">
+                                Kegiatan sosialisasi ini diselenggarakan oleh BPJS Kesehatan Kantor Kabupaten Nunukan guna memberikan pemahaman mendalam mengenai hak, kewajiban, tata cara pendaftaran, serta pemanfaatan prosedur pelayanan fasilitas kesehatan JKN-KIS bagi pekerja dan instansi setempat.
+                            </p>
+
+                            <div class="detail-box">
+                                <p><strong><i class="fa-solid fa-location-dot"></i> Lokasi:</strong> Titik kumpul estate PT. NJL</p>
+                                <p><strong><i class="fa-solid fa-user-tie"></i> Narasumber:</strong> Kepala Kabupaten BPJS Kesehatan Nunukan (Yuliarsih Sahar)</p>
+                            </div>
+                        </div>
+
+                        <div class="info-image-box">
+                            <img src="assets/sosialisasi.jpeg" alt="Dokumentasi Edukasi Program JKN-KIS PT. NJL" id="img-kegiatan">
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- TAB 1: PENGAJUAN KEGIATAN (KHUSUS USER) -->
+            <section id="tab-pengajuan" class="tab-content" data-user-only>
+                <div class="panel-card">
+                    <div class="panel-header">
+                        <h3>Form Pengajuan Kegiatan Baru</h3>
+                        <p>Ajukan jadwal sosialisasi JKN baru kepada BPJS Kesehatan Kantor Kabupaten Nunukan.</p>
+                    </div>
+
+                    <div id="form-status" class="auth-success-text" aria-live="polite"></div>
+
+                    <form id="form-pengajuan" class="app-form" novalidate>
+                        <div class="form-group">
+                            <label for="nama-instansi">Nama Instansi / Perusahaan / Desa</label>
+                            <input type="text" id="nama-instansi" name="nama" placeholder="Contoh: PT. Nunukan Jaya Lestari / Desa Binusan" required minlength="3" data-requires-user>
+                            <small id="error-nama" class="error-text"></small>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="lokasi-kecamatan">Kecamatan Target</label>
+                                <select id="lokasi-kecamatan" name="kecamatan" class="select-input" required data-requires-user>
+                                    <option value="">-- Pilih Kecamatan Target --</option>
+                                    <option value="Nunukan">Nunukan</option>
+                                    <option value="Nunukan Selatan">Nunukan Selatan</option>
+                                    <option value="Sebatik">Sebatik</option>
+                                    <option value="Krayan">Krayan</option>
+                                    <option value="Lumbis">Lumbis</option>
+                                </select>
+                                <small id="error-kecamatan" class="error-text"></small>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="estimasi-peserta">Estimasi Peserta</label>
+                                <input type="number" id="estimasi-peserta" name="jumlah" placeholder="Contoh: 50" min="1" required data-requires-user>
+                                <small id="error-jumlah" class="error-text"></small>
+                            </div>
+                        </div>
+
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="tanggal-pengajuan">Rencana Tanggal Pelaksanaan</label>
+                                <input type="date" id="tanggal-pengajuan" name="tanggal" required data-requires-user>
+                                <small id="error-tanggal" class="error-text"></small>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="kontak-instansi">Kontak PIC Instansi (No. WA / Email)</label>
+                                <input type="text" id="kontak-instansi" name="kontakInstansi" placeholder="Contoh: 08125500xxxx atau pic@instansi.go.id" data-requires-user>
+                            </div>
+                        </div>
+
+                        <button type="submit" class="btn-submit" data-requires-user>
+                            <i class="fa-solid fa-paper-plane"></i>
+                            <span>Kirim Pengajuan Agenda</span>
+                        </button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- TAB 2: PRESENSI & EVALUASI PESERTA (KHUSUS USER) -->
+            <section id="tab-presensi" class="tab-content" data-user-only>
+                <div class="panel-card">
+                    <div class="panel-header">
+                        <h3>Form Presensi &amp; Evaluasi Peserta</h3>
+                        <p>Isi kehadiran dan penilaian setelah mengikuti kegiatan sosialisasi.</p>
+                    </div>
+
+                    <form id="form-presensi" class="app-form">
+                        <fieldset class="form-section">
+                            <legend><i class="fa-solid fa-calendar-check"></i> Agenda Sosialisasi</legend>
+                            <div class="form-group">
+                                <label for="pilih-agenda-presensi">Pilih Agenda Acara</label>
+                                <select id="pilih-agenda-presensi" class="select-input" required data-requires-user></select>
+                            </div>
+                        </fieldset>
+
+                        <fieldset class="form-section">
+                            <legend><i class="fa-solid fa-user-check"></i> Data Kehadiran</legend>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="no-jkn">No. Kartu JKN</label>
+                                    <input type="text" id="no-jkn" placeholder="13 Digit No. Kartu" maxlength="13" required data-requires-user>
+                                </div>
+                                <div class="form-group">
+                                    <label for="nama-peserta">Nama Lengkap</label>
+                                    <input type="text" id="nama-peserta" placeholder="Sesuai identitas" required data-requires-user>
+                                </div>
+                            </div>
+
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="asal-instansi">Asal Instansi</label>
+                                    <input type="text" id="asal-instansi" placeholder="Contoh: PT NJL" required data-requires-user>
+                                </div>
+                                <div class="form-group">
+                                    <label for="no-hp">No. WhatsApp / HP</label>
+                                    <input type="tel" id="no-hp" placeholder="081234567890" required data-requires-user>
+                                </div>
+                            </div>
+                        </fieldset>
+
+                        <fieldset class="form-section">
+                            <legend><i class="fa-solid fa-star"></i> Evaluasi Kegiatan</legend>
+                            <div class="form-row">
+                                <div class="form-group">
+                                    <label for="skor-pemahaman">Tingkat Pemahaman Materi</label>
+                                    <select id="skor-pemahaman" class="select-input" required data-requires-user>
+                                        <option value="5">5 - Sangat Paham</option>
+                                        <option value="4" selected>4 - Paham</option>
+                                        <option value="3">3 - Cukup Paham</option>
+                                        <option value="2">2 - Kurang Paham</option>
+                                        <option value="1">1 - Tidak Paham</option>
+                                    </select>
+                                </div>
+
+                                <div class="form-group">
+                                    <label for="skor-kepuasan">Tingkat Kepuasan Acara</label>
+                                    <select id="skor-kepuasan" class="select-input" required data-requires-user>
+                                        <option value="5" selected>5 - Sangat Puas</option>
+                                        <option value="4">4 - Puas</option>
+                                        <option value="3">3 - Cukup Puas</option>
+                                        <option value="2">2 - Kurang Puas</option>
+                                        <option value="1">1 - Tidak Puas</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </fieldset>
+
+                        <button type="submit" class="btn-submit" data-requires-user>
+                            <i class="fa-solid fa-save"></i>
+                            <span>Simpan Presensi &amp; Evaluasi</span>
+                        </button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- TAB 3: NOTIFIKASI USER (KHUSUS USER) -->
+            <section id="tab-notifikasi" class="tab-content" data-user-only>
+                <div class="panel-card notif-bpjs-panel">
+                    <div class="panel-header flex-between">
+                        <div>
+                            <h3>Notifikasi</h3>
+                            <p>Status persetujuan dan catatan dari BPJS Kesehatan Kab. Nunukan</p>
+                        </div>
+                        <div class="panel-actions">
+                            <span id="notif-unread-badge" class="badge">0</span>
+                            <button type="button" class="btn-export-csv" id="btn-mark-all-read">
+                                <span>Tandai Dibaca</span>
+                            </button>
+                        </div>
+                    </div>
+                    <div id="daftar-notifikasi-bpjs" class="notif-list"></div>
+                </div>
+            </section>
+
+            <!-- TAB 4: KATALOG & AGENDA -->
+            <section id="tab-katalog" class="tab-content">
+                <div class="toolbar-section">
+                    <div class="search-group">
+                        <i class="fa-solid fa-search search-icon"></i>
+                        <input type="text" id="search-input-kegiatan" placeholder="Cari instansi, agenda, atau kecamatan..." autocomplete="off">
+                    </div>
+
+                    <select id="filter-kecamatan-select" class="select-input-pill" aria-label="Filter Kecamatan">
+                        <option value="Semua">Kecamatan: Semua</option>
+                        <option value="Nunukan">Nunukan</option>
+                        <option value="Nunukan Selatan">Nunukan Selatan</option>
+                        <option value="Sebatik">Sebatik</option>
+                        <option value="Krayan">Krayan</option>
+                        <option value="Lumbis">Lumbis</option>
+                    </select>
+
+                    <select id="limit-select" class="select-input-pill" aria-label="Jumlah Item Tampil">
+                        <option value="5">5 Item</option>
+                        <option value="10" selected>10 Item</option>
+                        <option value="20">20 Item</option>
+                    </select>
+                </div>
+
+                <div class="panel-card">
+                    <div class="panel-header flex-between">
+                        <h3>Katalog Agenda Sosialisasi</h3>
+                        <span id="total-badge" class="badge">0 Acara</span>
+                    </div>
+                    <div id="daftar-kegiatan" class="card-grid"></div>
+                </div>
+            </section>
+
+            <!-- TAB 5: KELOLA & REKAP ADMIN -->
+            <section id="tab-admin-rekap" class="tab-content" data-requires-admin style="display: none;">
+                <div class="panel-card">
+                    <div class="panel-header flex-between">
+                        <div>
+                            <h3>Daftar Pengajuan Kegiatan Masuk</h3>
+                            <p>Kelola status pengajuan dan rekap agenda sosialisasi</p>
+                        </div>
+                        <div class="panel-actions">
+                            <button type="button" class="btn-export-csv" id="btn-export-pengajuan">
+                                <i class="fa-solid fa-file-csv"></i>
+                                <span>Unduh CSV</span>
+                            </button>
+                            <span class="badge">Admin</span>
+                        </div>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="rekap-table">
+                            <thead>
+                                <tr>
+                                    <th>Instansi / Agenda</th>
+                                    <th>Kecamatan</th>
+                                    <th>Estimasi</th>
+                                    <th>Tanggal</th>
+                                    <th>Status &amp; Catatan</th>
+                                    <th>Kelola</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-rekap-pengajuan"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="panel-card">
+                    <div class="panel-header flex-between">
+                        <div>
+                            <h3>Daftar Peserta Sudah Presensi &amp; Evaluasi</h3>
+                            <p>Rekap kehadiran dan skor evaluasi peserta</p>
+                        </div>
+                        <div class="panel-actions">
+                            <button type="button" class="btn-export-csv" id="btn-export-presensi">
+                                <i class="fa-solid fa-file-csv"></i>
+                                <span>Unduh CSV</span>
+                            </button>
+                            <span class="badge">Admin</span>
+                        </div>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="rekap-table">
+                            <thead>
+                                <tr>
+                                    <th>Nama Peserta</th>
+                                    <th>No. JKN</th>
+                                    <th>Agenda</th>
+                                    <th>Asal Instansi</th>
+                                    <th>Skor Evaluasi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="admin-rekap-presensi"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </section>
+
+            <footer class="site-footer">
+                <p>&copy; 2026 <strong>SITRA &mdash; BPJS Kesehatan Kab. Nunukan</strong></p>
+                <span>Sistem Registrasi &amp; Evaluasi Sosialisasi Terpadu</span>
+            </footer>
+        </main>
+
+        <!-- BOTTOM NAVIGATION BAR (MOBILE ONLY) -->
+        <nav class="mobile-bottom-nav" aria-label="Menu Navigasi Mobile">
+            <button class="tab-btn active" data-tab="tab-dashboard" type="button">
+                <i class="fa-solid fa-chart-pie"></i>
+                <span>Beranda</span>
             </button>
-            <button class="tab-btn" data-tab="tab-informasi">
-                <i class="fa-solid fa-bullhorn"></i> Informasi Kegiatan
+            <button class="tab-btn" data-tab="tab-katalog" type="button">
+                <i class="fa-solid fa-calendar-days"></i>
+                <span>Agenda</span>
             </button>
-            <button class="tab-btn" data-tab="tab-pengajuan">
-                <i class="fa-solid fa-file-circle-plus"></i> + Pengajuan Kegiatan
+            <button class="tab-btn" data-tab="tab-pengajuan" type="button" data-user-only>
+                <i class="fa-solid fa-file-circle-plus"></i>
+                <span>Ajukan</span>
             </button>
-            <button class="tab-btn" data-tab="tab-presensi">
-                <i class="fa-solid fa-clipboard-user"></i> Presensi & Evaluasi
+            <button class="tab-btn" data-tab="tab-presensi" type="button" data-user-only>
+                <i class="fa-solid fa-clipboard-user"></i>
+                <span>Presensi</span>
             </button>
-            <button class="tab-btn" data-tab="tab-katalog">
-                <i class="fa-solid fa-calendar-days"></i> Katalog & Agenda
+            <button class="tab-btn" data-tab="tab-admin-rekap" type="button" data-requires-admin style="display: none;">
+                <i class="fa-solid fa-user-gear"></i>
+                <span>Admin</span>
             </button>
         </nav>
-
-        <!-- TAB 0: DASHBOARD UTAMA -->
-        <section id="tab-dashboard" class="tab-content active">
-            <div class="hero-banner">
-                <div class="hero-decoration"></div>
-                <div class="hero-content">
-                    <div class="hero-badge">
-                        <i class="fa-solid fa-shield-halved"></i> Dashboard Terpadu
-                    </div>
-                    <h2>Selamat Datang di SITRA-BPJS Nunukan</h2>
-                    <p>Sistem terpadu untuk pengelolaan jadwal sosialisasi JKN, presensi peserta, pengajuan acara, hingga monitoring agenda kegiatan di wilayah Kabupaten Nunukan.</p>
-                </div>
-            </div>
-
-            <div class="panel-card" style="margin-bottom: 1.5rem;">
-                <div class="panel-header">
-                    <h2>Ringkasan Rekapitulasi Evaluasi Sosialisasi</h2>
-                    <p>Data rekapitulasi terkini dari hasil masukan peserta kegiatan sosialisasi:</p>
-                    <small class="subtitle-highlight">Indikator Kinerja Sosialisasi Bulan Ini – Kantor Kabupaten Nunukan</small>
-                </div>
-                <div class="stats-grid">
-                    <div class="stat-card">
-                        <span class="stat-label"><i class="fa-solid fa-calendar-check"></i> Total Kegiatan</span>
-                        <span class="stat-value">8 Acara</span>
-                    </div>
-                    <div class="stat-card">
-                        <span class="stat-label"><i class="fa-solid fa-users"></i> Total Peserta Terdaftar</span>
-                        <span class="stat-value">320 Orang</span>
-                    </div>
-                    <div class="stat-card">
-                        <span class="stat-label"><i class="fa-solid fa-brain"></i> Rata-Rata Skor Pemahaman</span>
-                        <span class="stat-value">4.7 / 5.0</span>
-                    </div>
-                    <div class="stat-card">
-                        <span class="stat-label"><i class="fa-solid fa-star"></i> Rata-Rata Skor Kepuasan</span>
-                        <span class="stat-value">4.8 / 5.0</span>
-                    </div>
-                </div>
-            </div>
-
-            <div class="panel-card">
-                <div class="panel-header">
-                    <h3>Akses Cepat Fitur Sistem</h3>
-                </div>
-                <div class="quick-access-grid">
-                    <div class="quick-card" data-target-tab="tab-informasi">
-                        <div class="quick-icon-wrapper info-icon">
-                            <i class="fa-solid fa-bullhorn"></i>
-                        </div>
-                        <div class="quick-info">
-                            <h4>Informasi Kegiatan <i class="fa-solid fa-arrow-right card-arrow"></i></h4>
-                            <p>Lihat detail jadwal, narasumber, dan dokumentasi sosialisasi terdekat.</p>
-                        </div>
-                    </div>
-
-                    <div class="quick-card" data-target-tab="tab-pengajuan">
-                        <div class="quick-icon-wrapper pengajuan-icon">
-                            <i class="fa-solid fa-file-pen"></i>
-                        </div>
-                        <div class="quick-info">
-                            <h4>Pengajuan Kegiatan <i class="fa-solid fa-arrow-right card-arrow"></i></h4>
-                            <p>Ajukan permohonan sosialisasi JKN-KIS dengan validasi aksesibel.</p>
-                        </div>
-                    </div>
-
-                    <div class="quick-card" data-target-tab="tab-presensi">
-                        <div class="quick-icon-wrapper presensi-icon">
-                            <i class="fa-solid fa-clipboard-check"></i>
-                        </div>
-                        <div class="quick-info">
-                            <h4>Presensi & Evaluasi <i class="fa-solid fa-arrow-right card-arrow"></i></h4>
-                            <p>Isi daftar hadir dan penilaian kepuasan peserta secara digital.</p>
-                        </div>
-                    </div>
-
-                    <div class="quick-card" data-target-tab="tab-katalog">
-                        <div class="quick-icon-wrapper katalog-icon">
-                            <i class="fa-solid fa-calendar-days"></i>
-                        </div>
-                        <div class="quick-info">
-                            <h4>Katalog & Agenda <i class="fa-solid fa-arrow-right card-arrow"></i></h4>
-                            <p>Cek daftar lengkap agenda dan status kegiatan sosialisasi.</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </section>
-
-        <!-- TAB 1: INFORMASI KEGIATAN -->
-        <section id="tab-informasi" class="tab-content">
-            <div class="panel-card">
-                <div class="panel-header">
-                    <h2>Informasi Kegiatan Sosialisasi</h2>
-                </div>
-                <div class="info-layout">
-                    <div class="info-text">
-                        <h3 class="info-title">Edukasi Program JKN-KIS bagi Pekerja PT. Nunukan Jaya Lestari</h3>
-                        <p class="info-description">
-                            Kegiatan sosialisasi ini diselenggarakan oleh BPJS Kesehatan Kantor Kabupaten Nunukan guna memberikan pemahaman mendalam mengenai hak, kewajiban, tata cara pendaftaran, serta pemanfaatan prosedur pelayanan fasilitas kesehatan JKN-KIS bagi para pekerja dan instansi setempat.
-                        </p>
-                    </div>
-                    <div class="info-image-box">
-                        <img src="assets/sosialisasi.jpeg" alt="Dokumentasi Edukasi Program JKN-KIS PT. NJL" id="img-kegiatan">
-                    </div>
-                </div>
-
-                <div class="detail-box">
-                    <h4>Detail Acara Berlangsung:</h4>
-                    <p><strong>Nama Kegiatan:</strong> Pemberian informasi langsung kepada peserta di PT. Nunukan Jaya Lestari</p>
-                    <p><strong>Tempat Kegiatan:</strong> Titik kumpul estate PT. Nunukan Jaya Lestari (PT.NJL)</p>
-                    <p><strong>Narasumber:</strong> Kepala Kabupaten BPJS Kesehatan Nunukan (Yuliarsih Sahar)</p>
-                </div>
-            </div>
-        </section>
-
-        <!-- TAB 2: PENGAJUAN KEGIATAN (MODUL 6 - FORM PENGAJUAN) -->
-        <section id="tab-pengajuan" class="tab-content">
-            <div class="panel-card">
-                <div class="panel-header">
-                    <h2>Form Pengajuan Kegiatan Sosialisasi Baru (Modul 6)</h2>
-                    <p>Formulir aksesibel dengan validasi client-side, constraint HTML5, dan penanganan pesan error:</p>
-                </div>
-                
-                <div id="form-status" aria-live="polite" style="margin-bottom: 1rem; font-weight: 600; font-size: 0.85rem;"></div>
-
-                <form id="form-pengajuan" class="app-form" novalidate>
-                    <div class="form-group">
-                        <label for="nama-instansi">Nama Instansi / Perusahaan / Desa:</label>
-                        <input type="text" id="nama-instansi" name="nama" placeholder="Contoh: PT. Garasi Aden / Desa Binusan" required minlength="3" aria-describedby="error-nama">
-                        <small id="error-nama" class="error-text" style="color: #ef4444; font-size: 0.75rem;"></small>
-                    </div>
-
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="lokasi-kecamatan">Kecamatan Target:</label>
-                            <select id="lokasi-kecamatan" name="kecamatan" class="select-input" required aria-describedby="error-kecamatan">
-                                <option value="">-- Pilih Kecamatan Target --</option>
-                                <option value="Nunukan">Nunukan</option>
-                                <option value="Nunukan Selatan">Nunukan Selatan</option>
-                                <option value="Sebatik">Sebatik</option>
-                                <option value="Krayan">Krayan</option>
-                                <option value="Lumbis">Lumbis</option>
-                            </select>
-                            <small id="error-kecamatan" class="error-text" style="color: #ef4444; font-size: 0.75rem;"></small>
-                        </div>
-                        
-                        <div class="form-group">
-                            <label for="estimasi-peserta">Estimasi Jumlah Peserta:</label>
-                            <input type="number" id="estimasi-peserta" name="jumlah" placeholder="Contoh: 50" min="1" required aria-describedby="error-jumlah">
-                            <small id="error-jumlah" class="error-text" style="color: #ef4444; font-size: 0.75rem;"></small>
-                        </div>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="tanggal-pengajuan">Rencana Tanggal Pelaksanaan:</label>
-                        <input type="date" id="tanggal-pengajuan" name="tanggal" required aria-describedby="error-tanggal">
-                        <small id="error-tanggal" class="error-text" style="color: #ef4444; font-size: 0.75rem;"></small>
-                    </div>
-
-                    <button type="submit" class="btn-submit"><i class="fa-solid fa-paper-plane"></i> Kirim Pengajuan</button>
-                </form>
-            </div>
-        </section>
-
-        <!-- TAB 3: PRESENSI & EVALUASI PESERTA -->
-        <section id="tab-presensi" class="tab-content">
-            <div class="panel-card">
-                <div class="panel-header">
-                    <h2>Form Presensi & Evaluasi Peserta</h2>
-                    <p>Silakan isi data diri dan berikan penilaian Anda secara objektif setelah mengikuti kegiatan:</p>
-                </div>
-                <form id="form-presensi" class="app-form">
-                    <fieldset class="form-section">
-                        <legend>Data Kehadiran Peserta</legend>
-                        <div class="form-group">
-                            <label for="no-jkn">Nomor Kartu JKN:</label>
-                            <input type="text" id="no-jkn" placeholder="Masukkan 13 digit No. Kartu JKN" maxlength="13" required>
-                        </div>
-                        <div class="form-group">
-                            <label for="nama-peserta">Nama Lengkap Peserta:</label>
-                            <input type="text" id="nama-peserta" placeholder="Masukkan nama sesuai KTP/Kartu" required>
-                        </div>
-                        <div class="form-group">
-                            <label for="asal-instansi">Asal Instansi / Unit Kerja:</label>
-                            <input type="text" id="asal-instansi" placeholder="Contoh: Estate PT. Nunukan Jaya Lestari" required>
-                        </div>
-                        <div class="form-group">
-                            <label for="no-hp">Nomor HP / WhatsApp:</label>
-                            <input type="tel" id="no-hp" placeholder="Contoh: 081234567890" required>
-                        </div>
-                    </fieldset>
-                    <button type="submit" class="btn-submit"><i class="fa-solid fa-save"></i> Simpan Presensi</button>
-                </form>
-            </div>
-        </section>
-
-        <!-- TAB 4: KATALOG & AGENDA -->
-        <section id="tab-katalog" class="tab-content">
-            <div class="toolbar-section">
-                <div class="search-group">
-                    <i class="fa-solid fa-search search-icon" style="position: absolute; left: 0.8rem; top: 50%; transform: translateY(-50%); color: var(--text-secondary);"></i>
-                    <input type="text" id="search-input-kegiatan" placeholder="Cari agenda sosialisasi atau kecamatan..." autocomplete="off">
-                </div>
-                <div class="filter-group">
-                    <button type="button" class="btn-filter active" data-filter="Semua">Semua</button>
-                    <button type="button" class="btn-filter" data-filter="Selesai">Selesai</button>
-                    <button type="button" class="btn-filter" data-filter="Proses">Proses</button>
-                    <button type="button" class="btn-filter" data-filter="Mendatang">Mendatang</button>
-                </div>
-                <select id="limit-select">
-                    <option value="5">5 Item</option>
-                    <option value="10" selected>10 Item</option>
-                    <option value="20">20 Item</option>
-                </select>
-            </div>
-
-            <div class="panel-card">
-                <div class="panel-header flex-between">
-                    <h3>Daftar Agenda Sosialisasi</h3>
-                    <span id="total-badge" class="badge">8 Acara</span>
-                </div>
-                <div id="daftar-kegiatan" class="card-grid"></div>
-            </div>
-        </section>
-
-    </main>
+    </div>
 
     <!-- Modal Popup Detail -->
-    <div id="modal-detail" class="modal hidden">
+    <div id="modal-detail" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="modal-title">
         <div class="modal-overlay"></div>
         <div class="modal-content">
             <div class="modal-header">
                 <h3 id="modal-title">Detail Informasi</h3>
-                <button type="button" class="close-modal"><i class="fa-solid fa-times"></i></button>
+                <button type="button" class="close-modal" aria-label="Tutup modal"><i class="fa-solid fa-times"></i></button>
             </div>
             <div id="modal-body" class="modal-body"></div>
             <div class="modal-footer">
-                <button type="button" class="btn-close-modal">Tutup</button>
+                <button type="button" class="btn-close-modal" data-close-modal>Tutup</button>
             </div>
         </div>
     </div>
 
-    <script type="module" src="js/app.js"></script>
+    <script src="js/auth-security.js?v=20261215o" defer></script>
+    <script type="module" src="js/app.js?v=20261215o"></script>
 </body>
 </html>

@@ -1,0 +1,67 @@
+[
+  {
+    "id": 1,
+    "name": "Yuliarsih Sahar",
+    "username": "yuliarsih",
+    "email": "yuliarsih.sahar@bpjs-kesehatan.go.id",
+    "address": {
+      "city": "Nunukan",
+      "street": "Jl. TVRI No. 12"
+    },
+    "company": {
+      "name": "BPJS Kesehatan Kantor Kabupaten Nunukan"
+    }
+  },
+  {
+    "id": 2,
+    "name": "Drs. Ahmad Yani",
+    "username": "ahmadyani",
+    "email": "ahmad.yani@nunukankab.go.id",
+    "address": {
+      "city": "Nunukan Selatan",
+      "street": "Jl. Ujang Dewa No. 45"
+    },
+    "company": {
+      "name": "Dinas Kesehatan Kab. Nunukan"
+    }
+  },
+  {
+    "id": 3,
+    "name": "Budi Santoso",
+    "username": "budisantoso",
+    "email": "budi.santoso@ptnjl.co.id",
+    "address": {
+      "city": "Sebatik",
+      "street": "Estate PT. Nunukan Jaya Lestari"
+    },
+    "company": {
+      "name": "PT. Nunukan Jaya Lestari"
+    }
+  },
+  {
+    "id": 4,
+    "name": "Siti Nurhaliza",
+    "username": "sitinur",
+    "email": "siti.nurhaliza@krayan.go.id",
+    "address": {
+      "city": "Krayan",
+      "street": "Jl. Long Bawan No. 08"
+    },
+    "company": {
+      "name": "Puskesmas Krayan Induk"
+    }
+  },
+  {
+    "id": 5,
+    "name": "Rahmat Hidayat",
+    "username": "rahmath",
+    "email": "rahmat.hidayat@lumbis.go.id",
+    "address": {
+      "city": "Lumbis",
+      "street": "Jl. Trans Kalimantan No. 88"
+    },
+    "company": {
+      "name": "Kecamatan Lumbis Ogong"
+    }
+  }
+]

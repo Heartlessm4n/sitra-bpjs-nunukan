@@ -1,356 +1,994 @@
-import { 
-    daftarKegiatanSosialisasi, 
-    cariKegiatanById 
-} from './utils.js';
-
-let state = {
-    filterStatusKegiatan: 'Semua',
-    searchKegiatanQuery: '',
-    itemLimit: 10
+const STORAGE_KEYS = {
+  agenda: "sitra_bpjs_agenda_v1",
+  presensi: "sitra_bpjs_presensi_v1",
+  sidebarCollapsed: "sitra_bpjs_sidebar_collapsed_v1",
 };
 
-const containerKegiatan = document.querySelector('#daftar-kegiatan');
-const filterStatusBtns = document.querySelectorAll('.btn-filter');
-const searchInput = document.querySelector('#search-input-kegiatan');
-const limitSelect = document.querySelector('#limit-select');
-const themeButton = document.querySelector('#theme-button');
+function loadList(key) {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
-document.addEventListener('DOMContentLoaded', () => {
-    initThemePreference();
-    initTabNavigation();
-    initQuickAccessNavigation();
-    initFiltersAndEvents();
-    initLimitStorage();
-    initModalAndDelegation();
-    initFormValidation();
-    renderKegiatan();
+function saveList(key, list) {
+  try {
+    localStorage.setItem(key, JSON.stringify(list));
+  } catch {
+    // Abaikan jika storage tidak tersedia
+  }
+}
+
+function getStatusBadgeClass(status) {
+  const s = String(status || "").toLowerCase();
+  if (s.includes("disetujui")) return "status-tag mendatang";
+  if (s.includes("ditolak") || s.includes("konfirmasi ulang")) return "status-tag ditolak";
+  return "status-tag";
+}
+
+const AppState = {
+  agenda: loadList(STORAGE_KEYS.agenda),
+  presensi: loadList(STORAGE_KEYS.presensi),
+  activeTab: "tab-dashboard",
+  search: "",
+  kecamatan: "Semua",
+  limit: 10,
+};
+
+function isMobileViewport() {
+  return window.innerWidth <= 900;
+}
+
+function openAuthGateFromApp() {
+  const gate = document.querySelector("[data-auth-gate]");
+  const appLayout = document.querySelector(".app-layout");
+  document.querySelectorAll("[data-account-popover]").forEach((p) => p.classList.remove("is-open"));
+  if (gate) gate.style.display = "flex";
+  if (appLayout) appLayout.style.display = "none";
+}
+
+function syncRoleVisibility(user) {
+  const isAdmin = user?.role === "admin";
+
+  document.querySelectorAll("[data-user-only]").forEach((el) => {
+    if (el.classList.contains("tab-content")) {
+      el.style.display = isAdmin ? "none" : "";
+    } else {
+      el.style.display = isAdmin ? "none" : "inline-flex";
+    }
+  });
+
+  if (
+    isAdmin &&
+    (AppState.activeTab === "tab-pengajuan" ||
+      AppState.activeTab === "tab-presensi" ||
+      AppState.activeTab === "tab-notifikasi")
+  ) {
+    switchTab("tab-dashboard");
+  }
+}
+
+function syncAccountMenuUI(user) {
+  const isAdmin = user?.role === "admin";
+  const displayName = user?.nama || user?.name || user?.email || "Tamu";
+  const roleLabel = isAdmin ? "Administrator" : user ? "Pengguna Terdaftar" : "Mode Tamu";
+
+  document.querySelectorAll("[data-account-avatar]").forEach((el) => {
+    el.classList.toggle("is-admin", isAdmin);
+    el.innerHTML = isAdmin
+      ? '<i class="fa-solid fa-user-shield"></i>'
+      : '<i class="fa-solid fa-user"></i>';
+  });
+
+  document.querySelectorAll("[data-account-role-label]").forEach((el) => {
+    el.textContent = roleLabel;
+  });
+
+  document.querySelectorAll("[data-account-name-label]").forEach((el) => {
+    el.textContent = displayName;
+  });
+
+  document.querySelectorAll("[data-mobile-login-btn]").forEach((btn) => {
+    btn.style.display = user ? "none" : "inline-flex";
+  });
+
+  document.querySelectorAll("[data-logout-btn]").forEach((btn) => {
+    const isPopoverBtn = btn.classList.contains("account-popover-action");
+    btn.style.display = user ? (isPopoverBtn ? "flex" : "inline-flex") : "none";
+  });
+
+  syncRoleVisibility(user);
+}
+
+function initAccountMenu() {
+  const toggles = document.querySelectorAll("[data-account-menu-toggle]");
+
+  toggles.forEach((btn) => {
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const container = btn.closest(".account-menu-anchor, .mobile-only-bar");
+      const popover = container?.querySelector("[data-account-popover]");
+      if (!popover) return;
+
+      const willOpen = !popover.classList.contains("is-open");
+      document.querySelectorAll("[data-account-popover]").forEach((p) => p.classList.remove("is-open"));
+      popover.classList.toggle("is-open", willOpen);
+      btn.setAttribute("aria-expanded", String(willOpen));
+    });
+  });
+
+  document.querySelectorAll("[data-mobile-login-btn]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      openAuthGateFromApp();
+    });
+  });
+
+  document.addEventListener("click", (e) => {
+    if (!e.target.closest("[data-account-popover]") && !e.target.closest("[data-account-menu-toggle]")) {
+      document.querySelectorAll("[data-account-popover]").forEach((p) => p.classList.remove("is-open"));
+      document.querySelectorAll("[data-account-menu-toggle]").forEach((b) => b.setAttribute("aria-expanded", "false"));
+    }
+  });
+
+  syncAccountMenuUI(window.AuthState?.user || null);
+}
+
+function setSidebarCollapsed(collapsed) {
+  const layout = document.querySelector(".app-layout");
+  if (!layout || isMobileViewport()) return;
+
+  layout.classList.toggle("sidebar-collapsed", collapsed);
+  layout.classList.toggle("sidebar-expanded", !collapsed);
+
+  try {
+    localStorage.setItem(STORAGE_KEYS.sidebarCollapsed, collapsed ? "1" : "0");
+  } catch {
+    // Abaikan jika storage diblokir
+  }
+}
+
+function initSidebarToggle() {
+  const layout = document.querySelector(".app-layout");
+  const brandLogo = document.getElementById("brand-logo");
+
+  let savedCollapsed = false;
+  try {
+    savedCollapsed = localStorage.getItem(STORAGE_KEYS.sidebarCollapsed) === "1";
+  } catch {
+    savedCollapsed = false;
+  }
+
+  if (!isMobileViewport()) {
+    setSidebarCollapsed(savedCollapsed);
+  }
+
+  const toggleSidebar = () => {
+    if (isMobileViewport()) return;
+    const isCurrentlyCompact =
+      layout?.classList.contains("sidebar-collapsed") ||
+      !layout?.classList.contains("sidebar-expanded");
+    setSidebarCollapsed(!isCurrentlyCompact);
+  };
+
+  brandLogo?.addEventListener("click", toggleSidebar);
+  brandLogo?.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      toggleSidebar();
+    }
+  });
+
+  window.addEventListener("resize", () => {
+    if (isMobileViewport()) {
+      layout?.classList.remove("sidebar-collapsed");
+      layout?.classList.remove("sidebar-expanded");
+      return;
+    }
+    let desktopCollapsed = false;
+    try {
+      desktopCollapsed = localStorage.getItem(STORAGE_KEYS.sidebarCollapsed) === "1";
+    } catch {
+      desktopCollapsed = false;
+    }
+    setSidebarCollapsed(desktopCollapsed);
+  });
+}
+
+function initThemeToggle() {
+  const themeButtons = document.querySelectorAll("[data-theme-toggle]");
+  if (!themeButtons.length) return;
+
+  const updateLabels = () => {
+    const isDark = document.documentElement.getAttribute("data-theme") === "dark";
+    themeButtons.forEach((btn) => {
+      const textEl = btn.querySelector(".theme-text");
+      const iconEl = btn.querySelector(".theme-icon");
+      if (textEl) textEl.textContent = isDark ? "Mode Terang" : "Mode Gelap";
+      if (iconEl) {
+        iconEl.classList.toggle("fa-sun", isDark);
+        iconEl.classList.toggle("fa-moon", !isDark);
+      }
+    });
+  };
+
+  themeButtons.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const nextTheme =
+        document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", nextTheme);
+      updateLabels();
+    });
+  });
+
+  updateLabels();
+}
+
+function switchTab(tabId) {
+  const isAdmin = window.AuthState?.user?.role === "admin";
+
+  if (tabId === "tab-admin-rekap" && !isAdmin) {
+    tabId = "tab-dashboard";
+  }
+
+  if (
+    (tabId === "tab-pengajuan" ||
+      tabId === "tab-presensi" ||
+      tabId === "tab-notifikasi") &&
+    isAdmin
+  ) {
+    tabId = "tab-dashboard";
+  }
+
+  AppState.activeTab = tabId;
+
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.classList.toggle("active", btn.getAttribute("data-tab") === tabId);
+  });
+
+  document.querySelectorAll(".tab-content").forEach((sec) => {
+    sec.classList.toggle("active", sec.id === tabId);
+  });
+
+  if (tabId === "tab-admin-rekap") {
+    renderAdminTables();
+  }
+
+  if (tabId === "tab-notifikasi") {
+    renderBpjsNotifications();
+  }
+
+  if (isMobileViewport()) {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+}
+
+function initTabs() {
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const targetTab = btn.getAttribute("data-tab");
+      if (targetTab) switchTab(targetTab);
+    });
+  });
+
+  document.getElementById("btn-header-bell")?.addEventListener("click", () => {
+    switchTab("tab-notifikasi");
+  });
+
+  document.getElementById("btn-mobile-bell")?.addEventListener("click", () => {
+    switchTab("tab-notifikasi");
+  });
+}
+
+function setStatWithDenominator(elId, mainText, suffixText) {
+  const el = document.getElementById(elId);
+  if (!el) return;
+  el.textContent = "";
+  el.appendChild(document.createTextNode(`${mainText} `));
+  if (suffixText) {
+    const small = document.createElement("small");
+    small.textContent = suffixText;
+    el.appendChild(small);
+  }
+}
+
+function renderDashboardStats() {
+  const estimasiAgenda = AppState.agenda.reduce(
+    (sum, item) => sum + (Number(item.jumlah) || 0),
+    0
+  );
+  const totalPeserta = estimasiAgenda + AppState.presensi.length;
+
+  const avgPaham =
+    AppState.presensi.length > 0
+      ? (
+          AppState.presensi.reduce((sum, p) => sum + (Number(p.paham) || 0), 0) /
+          AppState.presensi.length
+        ).toFixed(1)
+      : "0.0";
+
+  const avgPuas =
+    AppState.presensi.length > 0
+      ? (
+          AppState.presensi.reduce((sum, p) => sum + (Number(p.puas) || 0), 0) /
+          AppState.presensi.length
+        ).toFixed(1)
+      : "0.0";
+
+  setStatWithDenominator("stat-total-kegiatan", `${AppState.agenda.length} Acara`, "");
+  setStatWithDenominator("stat-total-peserta", `${totalPeserta} Orang`, "");
+  setStatWithDenominator("stat-skor-pemahaman", avgPaham, "/ 5.0");
+  setStatWithDenominator("stat-skor-kepuasan", avgPuas, "/ 5.0");
+}
+
+function populateAgendaSelect() {
+  const selectEl = document.getElementById("pilih-agenda-presensi");
+  if (!selectEl) return;
+
+  selectEl.textContent = "";
+  if (AppState.agenda.length === 0) {
+    const opt = document.createElement("option");
+    opt.value = "";
+    opt.textContent = "-- Belum ada agenda tersedia --";
+    selectEl.appendChild(opt);
+    return;
+  }
+
+  AppState.agenda.forEach((item) => {
+    const opt = document.createElement("option");
+    opt.value = String(item.id);
+    opt.textContent = `${item.nama} — ${item.kecamatan} (${item.tanggal})`;
+    selectEl.appendChild(opt);
+  });
+}
+
+function openDetailModal(title, rows) {
+  const modal = document.getElementById("modal-detail");
+  const titleEl = document.getElementById("modal-title");
+  const bodyEl = document.getElementById("modal-body");
+  if (!modal || !titleEl || !bodyEl) return;
+
+  titleEl.textContent = title;
+  bodyEl.textContent = "";
+
+  rows.forEach(([label, val]) => {
+    const p = document.createElement("p");
+    const strong = document.createElement("strong");
+    strong.textContent = `${label}: `;
+    p.appendChild(strong);
+    p.appendChild(document.createTextNode(String(val)));
+    bodyEl.appendChild(p);
+  });
+
+  modal.classList.remove("hidden");
+}
+
+function initModal() {
+  const modal = document.getElementById("modal-detail");
+  if (!modal) return;
+
+  modal
+    .querySelectorAll("[data-close-modal], .modal-overlay, .close-modal, .btn-close-modal")
+    .forEach((btn) => {
+      btn.addEventListener("click", () => modal.classList.add("hidden"));
+    });
+}
+
+function renderBpjsNotifications() {
+  const listEl = document.getElementById("daftar-notifikasi-bpjs");
+  const badgeEl = document.getElementById("notif-unread-badge");
+  const unreadItems = AppState.agenda.filter((item) => Number(item.is_read_user) === 0);
+  const unreadCount = unreadItems.length;
+
+  if (badgeEl) badgeEl.textContent = `${unreadCount}`;
+  document.querySelectorAll("[data-notif-count-label]").forEach((el) => {
+    el.textContent = String(unreadCount);
+    el.classList.toggle("is-empty", unreadCount === 0);
+  });
+
+  if (!listEl) return;
+  listEl.textContent = "";
+
+  if (AppState.agenda.length === 0) {
+    const p = document.createElement("p");
+    p.className = "agenda-meta";
+    p.textContent = "Belum ada notifikasi.";
+    listEl.appendChild(p);
+    return;
+  }
+
+  AppState.agenda.forEach((item) => {
+    const isUnread = Number(item.is_read_user) === 0;
+    const row = document.createElement("div");
+    row.className = isUnread ? "notif-item is-unread" : "notif-item";
+
+    const top = document.createElement("div");
+    top.className = "flex-between";
+
+    const title = document.createElement("strong");
+    title.textContent = `${item.nama} — ${item.status_bpjs || "Menunggu Konfirmasi"}`;
+
+    const statusSpan = document.createElement("span");
+    statusSpan.className = isUnread
+      ? "status-tag mendatang"
+      : getStatusBadgeClass(item.status_bpjs);
+    statusSpan.textContent = isUnread ? "Baru" : item.kecamatan;
+
+    top.appendChild(title);
+    top.appendChild(statusSpan);
+
+    const desc = document.createElement("p");
+    desc.className = "agenda-meta";
+    desc.textContent = `${item.catatan_bpjs || "Pengajuan diterima oleh BPJS Kesehatan Kantor Kabupaten Nunukan."} (${item.tanggal})`;
+
+    row.appendChild(top);
+    row.appendChild(desc);
+
+    row.addEventListener("click", async () => {
+      if (isUnread) {
+        item.is_read_user = 1;
+        saveList(STORAGE_KEYS.agenda, AppState.agenda);
+        renderBpjsNotifications();
+
+        if (typeof window.authFetch === "function") {
+          await window.authFetch("api/index.php", {
+            method: "POST",
+            body: JSON.stringify({ action: "mark_notif_read", id: item.id }),
+          }).catch(() => null);
+        }
+      }
+
+      openDetailModal(item.nama, [
+        ["Status", item.status_bpjs || "Menunggu Konfirmasi"],
+        ["Catatan", item.catatan_bpjs || "Pengajuan diterima oleh BPJS Kesehatan Kantor Kabupaten Nunukan."],
+        ["Kecamatan", item.kecamatan],
+        ["Tanggal", item.tanggal],
+      ]);
+    });
+
+    listEl.appendChild(row);
+  });
+}
+
+function initNotificationActions() {
+  document.getElementById("btn-mark-all-read")?.addEventListener("click", async () => {
+    AppState.agenda.forEach((item) => {
+      item.is_read_user = 1;
+    });
+    saveList(STORAGE_KEYS.agenda, AppState.agenda);
+    renderBpjsNotifications();
+
+    if (typeof window.authFetch === "function") {
+      await window.authFetch("api/index.php", {
+        method: "POST",
+        body: JSON.stringify({ action: "mark_notif_read" }),
+      }).catch(() => null);
+    }
+  });
+}
+
+function renderCatalog() {
+  const listEl = document.getElementById("daftar-kegiatan");
+  const badgeEl = document.getElementById("total-badge");
+  if (!listEl) return;
+
+  const q = AppState.search.trim().toLowerCase();
+  const filtered = AppState.agenda.filter((item) => {
+    const matchKec = AppState.kecamatan === "Semua" || item.kecamatan === AppState.kecamatan;
+    const matchText =
+      !q ||
+      String(item.nama).toLowerCase().includes(q) ||
+      String(item.kecamatan).toLowerCase().includes(q) ||
+      String(item.status_bpjs || "").toLowerCase().includes(q);
+    return matchKec && matchText;
+  });
+
+  const shown = filtered.slice(0, AppState.limit);
+  if (badgeEl) badgeEl.textContent = `${filtered.length} Acara`;
+
+  listEl.textContent = "";
+  if (shown.length === 0) {
+    const emptyP = document.createElement("p");
+    emptyP.className = "agenda-meta";
+    emptyP.textContent = "Tidak ada agenda sosialisasi yang sesuai filter.";
+    listEl.appendChild(emptyP);
+    return;
+  }
+
+  shown.forEach((item) => {
+    const card = document.createElement("article");
+    card.className = "card";
+
+    const topRow = document.createElement("div");
+    topRow.className = "flex-between";
+
+    const title = document.createElement("h4");
+    title.textContent = item.nama;
+
+    const tag = document.createElement("span");
+    tag.className = getStatusBadgeClass(item.status_bpjs);
+    tag.textContent = item.status_bpjs || item.kecamatan;
+
+    topRow.appendChild(title);
+    topRow.appendChild(tag);
+
+    const meta = document.createElement("div");
+    meta.className = "agenda-meta";
+    meta.textContent = `${item.kecamatan} • Estimasi: ${item.jumlah} Peserta • Tanggal: ${item.tanggal}`;
+
+    const note = document.createElement("p");
+    note.className = "agenda-meta";
+    note.textContent = item.catatan_bpjs || "Pengajuan diterima oleh BPJS Kesehatan Kantor Kabupaten Nunukan.";
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "btn-detail";
+    btn.textContent = "Lihat Detail";
+    btn.addEventListener("click", () => {
+      openDetailModal(item.nama, [
+        ["Instansi / Lokasi", item.nama],
+        ["Kecamatan", item.kecamatan],
+        ["Estimasi Peserta", `${item.jumlah} Orang`],
+        ["Tanggal Pelaksanaan", item.tanggal],
+        ["Kontak PIC Instansi", item.kontak_instansi || "-"],
+        ["Status", item.status_bpjs || "Menunggu Konfirmasi"],
+        ["Catatan", item.catatan_bpjs || "Pengajuan diterima oleh BPJS Kesehatan Kantor Kabupaten Nunukan."],
+      ]);
+    });
+
+    card.appendChild(topRow);
+    card.appendChild(meta);
+    card.appendChild(note);
+    card.appendChild(btn);
+    listEl.appendChild(card);
+  });
+}
+
+function downloadExcelCsv(filename, headers, rows) {
+  const escapeCell = (val) => {
+    const str = String(val ?? "").replace(/"/g, '""');
+    return `"${str}"`;
+  };
+
+  const csvLines = [
+    "sep=;",
+    headers.map(escapeCell).join(";"),
+    ...rows.map((row) => row.map(escapeCell).join(";")),
+  ];
+
+  const blob = new Blob(["\uFEFF" + csvLines.join("\r\n")], {
+    type: "text/csv;charset=utf-8;",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
+function initAdminExports() {
+  const btnPengajuan = document.getElementById("btn-export-pengajuan");
+  const btnPresensi = document.getElementById("btn-export-presensi");
+
+  btnPengajuan?.addEventListener("click", () => {
+    if (window.AuthState?.user?.role !== "admin") return;
+    const today = new Date().toISOString().slice(0, 10);
+    const headers = [
+      "No",
+      "Instansi / Agenda",
+      "Kecamatan",
+      "Estimasi Peserta",
+      "Kontak Instansi",
+      "Tanggal Pelaksanaan",
+      "Status",
+      "Catatan",
+    ];
+    const rows = AppState.agenda.map((item, idx) => [
+      idx + 1,
+      item.nama,
+      item.kecamatan,
+      item.jumlah,
+      item.kontak_instansi ? `'${item.kontak_instansi}` : "-",
+      item.tanggal,
+      item.status_bpjs || "Menunggu Konfirmasi",
+      item.catatan_bpjs || "",
+    ]);
+    downloadExcelCsv(`rekap-pengajuan-sitra-${today}.csv`, headers, rows);
+  });
+
+  btnPresensi?.addEventListener("click", () => {
+    if (window.AuthState?.user?.role !== "admin") return;
+    const today = new Date().toISOString().slice(0, 10);
+    const headers = [
+      "No",
+      "Nama Peserta",
+      "No. Kartu JKN",
+      "Agenda Sosialisasi",
+      "Asal Instansi",
+      "No. WhatsApp / HP",
+      "Skor Pemahaman (1-5)",
+      "Skor Kepuasan (1-5)",
+    ];
+    const rows = AppState.presensi.map((p, idx) => [
+      idx + 1,
+      p.namaPeserta,
+      `'${p.noJkn}`,
+      p.agendaNama,
+      p.instansi,
+      p.noHp ? `'${p.noHp}` : "-",
+      p.paham,
+      p.puas,
+    ]);
+    downloadExcelCsv(`rekap-presensi-evaluasi-sitra-${today}.csv`, headers, rows);
+  });
+}
+
+function renderAdminTables() {
+  if (window.AuthState?.user?.role !== "admin") return;
+
+  const pengajuanBody = document.getElementById("admin-rekap-pengajuan");
+  const presensiBody = document.getElementById("admin-rekap-presensi");
+
+  if (pengajuanBody) {
+    pengajuanBody.textContent = "";
+    if (AppState.agenda.length === 0) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 6;
+      td.className = "agenda-meta";
+      td.textContent = "Belum ada data pengajuan kegiatan.";
+      tr.appendChild(td);
+      pengajuanBody.appendChild(tr);
+    } else {
+      AppState.agenda.forEach((item) => {
+        const tr = document.createElement("tr");
+
+        const tdNama = document.createElement("td");
+        tdNama.textContent = item.nama;
+
+        const tdKec = document.createElement("td");
+        tdKec.textContent = item.kecamatan;
+
+        const tdJml = document.createElement("td");
+        tdJml.textContent = `${item.jumlah} Orang`;
+
+        const tdTgl = document.createElement("td");
+        tdTgl.textContent = item.tanggal;
+
+        const tdStatus = document.createElement("td");
+        tdStatus.className = "admin-acc-cell";
+
+        const statusSelect = document.createElement("select");
+        statusSelect.className = "select-input admin-acc-select";
+        ["Menunggu Konfirmasi", "Disetujui & Terjadwal", "Perlu Konfirmasi Ulang", "Ditolak"].forEach((st) => {
+          const opt = document.createElement("option");
+          opt.value = st;
+          opt.textContent = st;
+          if ((item.status_bpjs || "Menunggu Konfirmasi") === st) opt.selected = true;
+          statusSelect.appendChild(opt);
+        });
+
+        const noteInput = document.createElement("input");
+        noteInput.type = "text";
+        noteInput.className = "select-input admin-acc-note";
+        noteInput.value = item.catatan_bpjs || "Pengajuan disetujui & dijadwalkan oleh BPJS Kesehatan Kab. Nunukan.";
+        noteInput.placeholder = "Catatan balasan...";
+
+        const accBtn = document.createElement("button");
+        accBtn.type = "button";
+        accBtn.className = "btn-acc-compact";
+        accBtn.textContent = "ACC";
+        accBtn.addEventListener("click", async () => {
+          const nextStatus = statusSelect.value;
+          const nextNote = noteInput.value.trim();
+          if (nextNote.length < 3) return;
+
+          item.status_bpjs = nextStatus;
+          item.catatan_bpjs = nextNote;
+          item.is_read_user = 0;
+          saveList(STORAGE_KEYS.agenda, AppState.agenda);
+
+          if (typeof window.authFetch === "function") {
+            await window.authFetch("api/index.php", {
+              method: "POST",
+              body: JSON.stringify({
+                action: "update_status_bpjs",
+                id: item.id,
+                statusBpjs: nextStatus,
+                catatanBpjs: nextNote,
+              }),
+            }).catch(() => null);
+          }
+
+          renderCatalog();
+          renderBpjsNotifications();
+          renderAdminTables();
+          openDetailModal(item.nama, [
+            ["Status", nextStatus],
+            ["Catatan", nextNote],
+          ]);
+        });
+
+        tdStatus.appendChild(statusSelect);
+        tdStatus.appendChild(noteInput);
+        tdStatus.appendChild(accBtn);
+
+        const tdAksi = document.createElement("td");
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "btn-sm-danger";
+        delBtn.textContent = "Hapus";
+        delBtn.addEventListener("click", async () => {
+          if (typeof window.authFetch === "function") {
+            await window.authFetch("api/index.php", {
+              method: "POST",
+              body: JSON.stringify({ action: "delete_agenda", id: item.id }),
+            }).catch(() => null);
+          }
+
+          AppState.agenda = AppState.agenda.filter((a) => a.id !== item.id);
+          saveList(STORAGE_KEYS.agenda, AppState.agenda);
+          renderDashboardStats();
+          populateAgendaSelect();
+          renderCatalog();
+          renderBpjsNotifications();
+          renderAdminTables();
+        });
+        tdAksi.appendChild(delBtn);
+
+        tr.appendChild(tdNama);
+        tr.appendChild(tdKec);
+        tr.appendChild(tdJml);
+        tr.appendChild(tdTgl);
+        tr.appendChild(tdStatus);
+        tr.appendChild(tdAksi);
+        pengajuanBody.appendChild(tr);
+      });
+    }
+  }
+
+  if (presensiBody) {
+    presensiBody.textContent = "";
+    if (AppState.presensi.length === 0) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 5;
+      td.className = "agenda-meta";
+      td.textContent = "Belum ada data presensi & evaluasi.";
+      tr.appendChild(td);
+      presensiBody.appendChild(tr);
+    } else {
+      AppState.presensi.forEach((p) => {
+        const tr = document.createElement("tr");
+
+        const tdNama = document.createElement("td");
+        tdNama.textContent = p.namaPeserta;
+
+        const tdJkn = document.createElement("td");
+        tdJkn.textContent = p.noJkn;
+
+        const tdAgenda = document.createElement("td");
+        tdAgenda.textContent = p.agendaNama;
+
+        const tdInstansi = document.createElement("td");
+        tdInstansi.textContent = p.instansi;
+
+        const tdSkor = document.createElement("td");
+        tdSkor.textContent = `Paham ${p.paham}/5 • Puas ${p.puas}/5`;
+
+        tr.appendChild(tdNama);
+        tr.appendChild(tdJkn);
+        tr.appendChild(tdAgenda);
+        tr.appendChild(tdInstansi);
+        tr.appendChild(tdSkor);
+        presensiBody.appendChild(tr);
+      });
+    }
+  }
+}
+
+function initForms() {
+  const formPengajuan = document.getElementById("form-pengajuan");
+  const statusPengajuan = document.getElementById("form-status");
+
+  if (formPengajuan) {
+    formPengajuan.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (statusPengajuan) statusPengajuan.textContent = "";
+
+      const nama = document.getElementById("nama-instansi")?.value.trim() || "";
+      const kecamatan = document.getElementById("lokasi-kecamatan")?.value.trim() || "";
+      const jumlah = Number(document.getElementById("estimasi-peserta")?.value || 0);
+      const tanggal = document.getElementById("tanggal-pengajuan")?.value || "";
+      const kontakInstansi = document.getElementById("kontak-instansi")?.value.trim() || "";
+
+      if (nama.length < 3 || !kecamatan || jumlah < 1 || !tanggal) {
+        if (statusPengajuan) {
+          statusPengajuan.textContent = "Lengkapi semua field pengajuan dengan benar.";
+        }
+        return;
+      }
+
+      const newItem = {
+        id: Date.now(),
+        nama,
+        kecamatan,
+        jumlah,
+        kontak_instansi: kontakInstansi,
+        tanggal,
+        status_bpjs: "Menunggu Konfirmasi",
+        catatan_bpjs: "Pengajuan diterima oleh BPJS Kesehatan Kantor Kabupaten Nunukan.",
+        is_read_user: 1,
+      };
+
+      if (typeof window.authFetch === "function") {
+        const res = await window.authFetch("api/index.php", {
+          method: "POST",
+          body: JSON.stringify({
+            action: "create_agenda",
+            nama,
+            kecamatan,
+            jumlah,
+            kontakInstansi,
+            tanggal,
+          }),
+        }).catch(() => null);
+
+        if (res && res.ok) {
+          const data = await res.json().catch(() => null);
+          if (data?.id) newItem.id = Number(data.id);
+        }
+      }
+
+      AppState.agenda.unshift(newItem);
+      saveList(STORAGE_KEYS.agenda, AppState.agenda);
+      formPengajuan.reset();
+      renderDashboardStats();
+      populateAgendaSelect();
+      renderCatalog();
+      renderBpjsNotifications();
+      renderAdminTables();
+
+      if (statusPengajuan) {
+        statusPengajuan.textContent = "Pengajuan kegiatan berhasil dikirim.";
+      }
+    });
+  }
+
+  const formPresensi = document.getElementById("form-presensi");
+  if (formPresensi) {
+    formPresensi.addEventListener("submit", async (e) => {
+      e.preventDefault();
+
+      const agendaSelect = document.getElementById("pilih-agenda-presensi");
+      const selectedId = Number(agendaSelect?.value || 0);
+      const agendaObj = AppState.agenda.find((a) => a.id === selectedId);
+      const noJkn = document.getElementById("no-jkn")?.value.trim() || "";
+      const namaPeserta = document.getElementById("nama-peserta")?.value.trim() || "";
+      const instansi = document.getElementById("asal-instansi")?.value.trim() || "";
+      const noHp = document.getElementById("no-hp")?.value.trim() || "";
+      const paham = Number(document.getElementById("skor-pemahaman")?.value || 4);
+      const puas = Number(document.getElementById("skor-kepuasan")?.value || 5);
+
+      if (!noJkn || !namaPeserta || !instansi || !noHp) return;
+
+      const record = {
+        id: Date.now(),
+        agendaNama: agendaObj ? agendaObj.nama : "Agenda Sosialisasi",
+        noJkn,
+        namaPeserta,
+        instansi,
+        noHp,
+        paham,
+        puas,
+      };
+
+      if (typeof window.authFetch === "function") {
+        const res = await window.authFetch("api/index.php", {
+          method: "POST",
+          body: JSON.stringify({ action: "create_presensi", ...record }),
+        }).catch(() => null);
+
+        if (res && res.ok) {
+          const data = await res.json().catch(() => null);
+          if (data?.id) record.id = Number(data.id);
+        }
+      }
+
+      AppState.presensi.unshift(record);
+      saveList(STORAGE_KEYS.presensi, AppState.presensi);
+      formPresensi.reset();
+      populateAgendaSelect();
+      renderDashboardStats();
+      renderAdminTables();
+      openDetailModal("Presensi & Evaluasi Tersimpan", [
+        ["Nama Peserta", namaPeserta],
+        ["No. Kartu JKN", noJkn],
+        ["Agenda", record.agendaNama],
+        ["Skor Paham / Puas", `${paham}/5 • ${puas}/5`],
+      ]);
+    });
+  }
+}
+
+function initFilters() {
+  const searchInput = document.getElementById("search-input-kegiatan");
+  const kecSelect = document.getElementById("filter-kecamatan-select");
+  const limitSelect = document.getElementById("limit-select");
+
+  searchInput?.addEventListener("input", (e) => {
+    AppState.search = e.target.value || "";
+    renderCatalog();
+  });
+
+  kecSelect?.addEventListener("change", (e) => {
+    AppState.kecamatan = e.target.value || "Semua";
+    renderCatalog();
+  });
+
+  limitSelect?.addEventListener("change", (e) => {
+    AppState.limit = Number(e.target.value) || 10;
+    renderCatalog();
+  });
+}
+
+async function syncInitialDataFromApi() {
+  try {
+    const res = await fetch("api/index.php", { credentials: "same-origin" });
+    if (!res.ok) return;
+    const payload = await res.json();
+    if (Array.isArray(payload.agenda)) {
+      AppState.agenda = payload.agenda;
+      saveList(STORAGE_KEYS.agenda, AppState.agenda);
+    }
+    if (Array.isArray(payload.presensi)) {
+      AppState.presensi = payload.presensi;
+      saveList(STORAGE_KEYS.presensi, AppState.presensi);
+    }
+    renderDashboardStats();
+    populateAgendaSelect();
+    renderCatalog();
+    renderBpjsNotifications();
+    if (window.AuthState?.user?.role === "admin") {
+      renderAdminTables();
+    }
+  } catch {
+    // Tetap gunakan cache lokal jika endpoint belum merespons
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  initSidebarToggle();
+  initAccountMenu();
+  initThemeToggle();
+  initTabs();
+  initModal();
+  initForms();
+  initFilters();
+  initAdminExports();
+  initNotificationActions();
+  renderDashboardStats();
+  populateAgendaSelect();
+  renderCatalog();
+  renderBpjsNotifications();
+  syncInitialDataFromApi();
 });
 
-// 1. Web Storage: Preferensi Tema (Dark/Light)
-function initThemePreference() {
-    if (!themeButton) return;
-    const savedTheme = localStorage.getItem('theme') ?? 'light';
-    document.documentElement.setAttribute('data-theme', savedTheme);
-    updateThemeButtonUI(savedTheme);
-
-    themeButton.addEventListener('click', () => {
-        const currentTheme = document.documentElement.getAttribute('data-theme');
-        const nextTheme = currentTheme === 'dark' ? 'light' : 'dark';
-        
-        document.documentElement.setAttribute('data-theme', nextTheme);
-        localStorage.setItem('theme', nextTheme);
-        updateThemeButtonUI(nextTheme);
-    });
-}
-
-function updateThemeButtonUI(theme) {
-    const icon = themeButton.querySelector('.theme-icon');
-    const text = themeButton.querySelector('.theme-text');
-    if (theme === 'dark') {
-        if (icon) icon.className = 'fa-solid fa-sun theme-icon';
-        if (text) text.textContent = 'Mode Terang';
-    } else {
-        if (icon) icon.className = 'fa-solid fa-moon theme-icon';
-        if (text) text.textContent = 'Mode Gelap';
-    }
-}
-
-// 2. Navigasi Tab Utama
-function initTabNavigation() {
-    const tabBtns = document.querySelectorAll('.tab-btn');
-    const tabContents = document.querySelectorAll('.tab-content');
-
-    tabBtns.forEach(btn => {
-        btn.addEventListener('click', (e) => {
-            e.preventDefault();
-            const targetTabId = btn.getAttribute('data-tab');
-            tabBtns.forEach(b => b.classList.remove('active'));
-            tabContents.forEach(c => c.classList.remove('active'));
-            btn.classList.add('active');
-            
-            const targetContent = document.getElementById(targetTabId);
-            if (targetContent) targetContent.classList.add('active');
-        });
-    });
-}
-
-function initQuickAccessNavigation() {
-    const quickCards = document.querySelectorAll('.quick-card');
-    quickCards.forEach(card => {
-        card.addEventListener('click', () => {
-            const targetTab = card.getAttribute('data-target-tab');
-            const targetBtn = document.querySelector(`.tab-btn[data-tab="${targetTab}"]`);
-            if (targetBtn) {
-                targetBtn.click();
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-            }
-        });
-    });
-}
-
-// 3. Event Handling: Pencarian (Input) & Filter Status
-function initFiltersAndEvents() {
-    if (searchInput) {
-        searchInput.addEventListener('input', (event) => {
-            state.searchKegiatanQuery = event.target.value.toLowerCase().trim();
-            renderKegiatan();
-        });
-    }
-
-    filterStatusBtns.forEach(btn => {
-        btn.addEventListener('click', () => {
-            filterStatusBtns.forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
-            state.filterStatusKegiatan = btn.getAttribute('data-filter');
-            renderKegiatan();
-        });
-    });
-}
-
-// 4. Web Storage: Limit Jumlah Item yang Tampil
-function initLimitStorage() {
-    if (!limitSelect) return;
-    const savedLimit = localStorage.getItem('limit') ?? '10';
-    state.itemLimit = Number(savedLimit);
-    limitSelect.value = savedLimit;
-
-    limitSelect.addEventListener('change', (e) => {
-        state.itemLimit = Number(e.target.value);
-        localStorage.setItem('limit', e.target.value);
-        renderKegiatan();
-    });
-}
-
-// 5. Event Delegation untuk Popup Modal Detail
-function initModalAndDelegation() {
-    const modal = document.getElementById('modal-detail');
-    const closeBtns = document.querySelectorAll('.close-modal, .btn-close-modal, .modal-overlay');
-
-    if (containerKegiatan) {
-        containerKegiatan.addEventListener('click', (e) => {
-            const btn = e.target.closest('.btn-detail');
-            if (!btn) return;
-
-            const id = btn.getAttribute('data-id');
-            const detailText = cariKegiatanById(daftarKegiatanSosialisasi, id);
-            const item = daftarKegiatanSosialisasi.find(k => k.id === id);
-            
-            const modalTitle = document.getElementById('modal-title');
-            const modalBody = document.getElementById('modal-body');
-            
-            if (modalTitle && modalBody && modal) {
-                modalTitle.textContent = item ? item.judul : 'Detail Acara';
-                modalBody.innerHTML = `
-                    <p style="margin-bottom: 0.5rem;"><strong>Informasi Lengkap:</strong></p>
-                    <blockquote style="background: var(--bg-accent); padding: 0.75rem; border-left: 4px solid var(--primary-green); border-radius: 4px; font-size: 0.9rem; margin-bottom: 1rem;">
-                        ${detailText}
-                    </blockquote>
-                `;
-                modal.classList.remove('hidden');
-            }
-        });
-    }
-
-    closeBtns.forEach(btn => {
-        btn.addEventListener('click', () => {
-            if (modal) modal.classList.add('hidden');
-        });
-    });
-}
-
-// 6. MODUL 6: VALIDASI FORM PENGAJUAN KEGIATAN (UI FEEDBACK)
-function initFormValidation() {
-    const form = document.querySelector('#form-pengajuan');
-    const status = document.querySelector('#form-status');
-
-    if (!form) return;
-
-    function validateForm(formData) {
-        const errors = {};
-        
-        const nama = String(formData.get('nama') ?? '').trim();
-        const kecamatan = String(formData.get('kecamatan') ?? '');
-        const jumlah = Number(formData.get('jumlah'));
-        const tanggalInput = String(formData.get('tanggal') ?? '');
-
-        // 1. Validasi Nama Instansi / Desa
-        if (!nama) {
-            errors.nama = 'Nama instansi / desa wajib diisi.';
-        } else if (nama.length < 3) {
-            errors.nama = 'Nama instansi / desa minimal harus 3 karakter.';
-        }
-
-        // 2. Validasi Kecamatan Target
-        const validKecamatan = ['Nunukan', 'Nunukan Selatan', 'Sebatik', 'Krayan', 'Lumbis'];
-        if (!kecamatan) {
-            errors.kecamatan = 'Kecamatan target wajib dipilih.';
-        } else if (!validKecamatan.includes(kecamatan)) {
-            errors.kecamatan = 'Kecamatan yang dipilih tidak valid.';
-        }
-
-        // 3. Validasi Estimasi Jumlah Peserta
-        if (formData.get('jumlah') === '') {
-            errors.jumlah = 'Estimasi jumlah peserta wajib diisi.';
-        } else if (!Number.isInteger(jumlah) || jumlah < 1) {
-            errors.jumlah = 'Estimasi peserta harus berupa bilangan bulat minimal 1.';
-        }
-
-        // 4. Validasi Tanggal (Tidak boleh tanggal yang sudah lewat)
-        if (!tanggalInput) {
-            errors.tanggal = 'Rencana tanggal pelaksanaan wajib diisi.';
-        } else {
-            const selectedDate = new Date(tanggalInput);
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
-
-            if (selectedDate < today) {
-                errors.tanggal = 'Rencana tanggal pelaksanaan tidak boleh tanggal yang sudah lewat.';
-            }
-        }
-
-        return errors;
-    }
-
-    form.addEventListener('submit', event => {
-        event.preventDefault();
-        event.stopPropagation();
-        
-        const formData = new FormData(form);
-        const errors = validateForm(formData);
-
-        // Reset pesan error & atribut aria-invalid
-        document.querySelectorAll('.error-text').forEach(el => el.textContent = '');
-        form.querySelectorAll('[aria-invalid="true"]').forEach(el => el.removeAttribute('aria-invalid'));
-
-        // Jika terdapat error validasi
-        if (Object.keys(errors).length > 0) {
-            for (const [field, message] of Object.entries(errors)) {
-                const errorEl = document.querySelector(`#error-${field}`);
-                if (errorEl) errorEl.textContent = message;
-                
-                const inputEl = form.elements[field];
-                if (inputEl) inputEl.setAttribute('aria-invalid', 'true');
-            }
-
-            const firstField = Object.keys(errors)[0];
-            form.elements[firstField]?.focus();
-            
-            if (status) {
-                status.style.background = 'transparent';
-                status.style.border = 'none';
-                status.style.padding = '0';
-                status.style.color = '#ef4444';
-                status.textContent = 'Periksa kembali data form yang belum valid.';
-            }
-            return false;
-        }
-
-        // SIMPAN DATA SEMENTARA KE LOCALSTORAGE BROWSER
-        const pengajuanBaru = {
-            nama: formData.get('nama'),
-            kecamatan: formData.get('kecamatan'),
-            jumlah: formData.get('jumlah'),
-            tanggal: formData.get('tanggal'),
-            timestamp: new Date().toISOString()
-        };
-
-        const listPengajuan = JSON.parse(localStorage.getItem('daftar_pengajuan') ?? '[]');
-        listPengajuan.push(pengajuanBaru);
-        localStorage.setItem('daftar_pengajuan', JSON.stringify(listPengajuan));
-
-        // TAMPILKAN BANNER SUKSES LANGSUNG DI UI (TANPA ALERT)
-        if (status) {
-            status.style.background = '#dcfce7';
-            status.style.border = '1px solid #22c55e';
-            status.style.padding = '0.85rem 1rem';
-            status.style.borderRadius = '8px';
-            status.style.color = '#15803d';
-            status.innerHTML = `
-                <div style="font-weight: 700; font-size: 0.95rem; margin-bottom: 0.35rem;">
-                    <i class="fa-solid fa-circle-check"></i> Pengajuan Kegiatan Berhasil Dikirim!
-                </div>
-                <div style="font-weight: 500; font-size: 0.85rem; line-height: 1.4;">
-                    Data valid dan siap diproses: <strong>${formData.get('nama')}</strong> (${formData.get('kecamatan')}) - Estimasi ${formData.get('jumlah')} peserta pada ${formData.get('tanggal')}.
-                </div>
-            `;
-        }
-
-        form.reset();
-        return false;
-    });
-}
-
-// 7. Fungsi Render DOM (Safe Update)
-function renderKegiatan() {
-    if (!containerKegiatan) return;
-    containerKegiatan.replaceChildren();
-
-    const filtered = daftarKegiatanSosialisasi.filter(item => {
-        const matchStatus = state.filterStatusKegiatan === 'Semua' || item.status === state.filterStatusKegiatan;
-        const matchSearch = item.judul.toLowerCase().includes(state.searchKegiatanQuery) || 
-                            item.kecamatan.toLowerCase().includes(state.searchKegiatanQuery);
-        return matchStatus && matchSearch;
-    });
-
-    const dataDibatasi = filtered.slice(0, state.itemLimit);
-
-    const badge = document.getElementById('total-badge');
-    if (badge) badge.textContent = `${filtered.length} Acara`;
-
-    if (dataDibatasi.length === 0) {
-        const p = document.createElement('p');
-        p.textContent = 'Tidak ada agenda sosialisasi yang ditemukan.';
-        p.style.gridColumn = '1 / -1';
-        p.style.textAlign = 'center';
-        p.style.color = 'var(--text-secondary)';
-        p.style.padding = '1rem';
-        containerKegiatan.append(p);
-        return;
-    }
-
-    for (const item of dataDibatasi) {
-        const card = document.createElement('div');
-        card.className = 'card';
-
-        const headerFlex = document.createElement('div');
-        headerFlex.className = 'flex-between';
-
-        const statusTag = document.createElement('span');
-        statusTag.className = `status-tag ${item.status.toLowerCase()}`;
-        statusTag.textContent = item.status;
-
-        const locSmall = document.createElement('small');
-        locSmall.style.color = 'var(--text-secondary)';
-        locSmall.innerHTML = `<i class="fa-solid fa-location-dot"></i> Kec. ${item.kecamatan}`;
-        headerFlex.append(statusTag, locSmall);
-
-        const title = document.createElement('h4');
-        title.style.margin = '0.6rem 0 0.3rem 0';
-        title.style.fontSize = '1.05rem';
-        title.textContent = item.judul;
-
-        const infoPeserta = document.createElement('p');
-        infoPeserta.style.fontSize = '0.85rem';
-        infoPeserta.style.color = 'var(--text-secondary)';
-        infoPeserta.innerHTML = `<i class="fa-solid fa-users"></i> Target: ${item.peserta} Peserta`;
-
-        const infoAnggaran = document.createElement('p');
-        infoAnggaran.style.fontSize = '0.85rem';
-        infoAnggaran.style.color = 'var(--text-secondary)';
-        infoAnggaran.style.marginTop = '0.2rem';
-        infoAnggaran.innerHTML = `<i class="fa-solid fa-wallet"></i> Anggaran: Rp ${item.anggaran.toLocaleString('id-ID')}`;
-
-        const contentDiv = document.createElement('div');
-        contentDiv.append(headerFlex, title, infoPeserta, infoAnggaran);
-
-        const btnDetail = document.createElement('button');
-        btnDetail.type = 'button';
-        btnDetail.className = 'btn-detail';
-        btnDetail.textContent = 'Detail Acara';
-        btnDetail.dataset.id = item.id;
-        btnDetail.style.marginTop = '0.85rem';
-
-        card.append(contentDiv, btnDetail);
-        containerKegiatan.append(card);
-    }
-}
+document.addEventListener("sitra:auth-changed", (e) => {
+  const user = e.detail;
+  syncAccountMenuUI(user);
+  renderBpjsNotifications();
+  if (!user) {
+    switchTab("tab-dashboard");
+    return;
+  }
+  if (user.role === "admin") {
+    renderAdminTables();
+  }
+});
