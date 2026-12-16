@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login Admin - SITRA BPJS Kesehatan Kab. Nunukan</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="styles.css?v=20261216c">
+</head>
+<body>
+    <section class="auth-gate" data-admin-gate aria-label="Login Admin SITRA">
+        <div class="auth-card">
+            <div class="auth-brand">
+                <img src="assets/logo-sitra.png" alt="Logo SITRA">
+                <div>
+                    <h1>Portal Admin SITRA</h1>
+                    <p>BPJS Kesehatan Kab. Nunukan</p>
+                </div>
+            </div>
+
+            <form data-login-form class="auth-stack" novalidate>
+                <div class="form-group">
+                    <label for="gate-login-email">Email Admin / Petugas</label>
+                    <input
+                        id="gate-login-email"
+                        type="email"
+                        name="email"
+                        placeholder="Masukkan email admin"
+                        autocomplete="username"
+                        required
+                    >
+                </div>
+                <div class="form-group">
+                    <label for="gate-login-password">Password</label>
+                    <input
+                        id="gate-login-password"
+                        type="password"
+                        name="password"
+                        placeholder="Masukkan password admin"
+                        autocomplete="current-password"
+                        required
+                    >
+                </div>
+                <button type="submit" class="btn-submit" style="width: 100%;">
+                    <i class="fa-solid fa-user-shield"></i>
+                    <span>Masuk sebagai Admin</span>
+                </button>
+            </form>
+            <p data-login-error class="error-text" role="alert" aria-live="polite"></p>
+
+            <div class="auth-footer-link">
+                <a href="index.html">
+                    <i class="fa-solid fa-arrow-left"></i>
+                    <span>Kembali ke halaman pengunjung</span>
+                </a>
+            </div>
+        </div>
+    </section>
+
+    <script src="js/liquid-glass.js?v=20261216c" defer></script>
+    <script src="js/auth-security.js"></script>
+</body>
+</html>

@@ -40,6 +40,13 @@ try {
         exit;
     }
 
+    $role = strtolower((string)$user['role']);
+    if (!in_array($role, ['admin', 'petugas'], true)) {
+        http_response_code(403);
+        echo json_encode(['error' => 'Akun pengunjung silakan masuk melalui tab Pengunjung (Login Google)']);
+        exit;
+    }
+
     session_regenerate_id(true);
     $_SESSION['user_id'] = (int)$user['id'];
     $_SESSION['nama']    = (string)$user['nama'];

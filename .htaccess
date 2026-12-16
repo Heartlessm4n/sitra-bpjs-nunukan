@@ -1,0 +1,28 @@
+Options -Indexes
+DirectoryIndex index.html
+
+# Blokir akses langsung ke file sensitif & konfigurasi
+<FilesMatch "^(\.env(\..*)?|\.htaccess|\.gitignore|composer\.(json|lock)|package(-lock)?\.json|debug\.log|.*\.sql|.*\.md)$">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
+
+# Blokir akses langsung ke folder internal (database, vendor, api/config, .git)
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteRule ^(database|vendor|data|\.git)(/|$) - [F,L,NC]
+    RewriteRule ^api/config(/|$) - [F,L,NC]
+    RewriteRule ^admin/?$ admin.html [L,NC]
+</IfModule>
+
+# Header keamanan dasar untuk production
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set X-Frame-Options "SAMEORIGIN"
+    Header set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>

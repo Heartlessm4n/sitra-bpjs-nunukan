@@ -66,7 +66,8 @@ function syncRoleVisibility(user) {
     isAdmin &&
     (AppState.activeTab === "tab-pengajuan" ||
       AppState.activeTab === "tab-presensi" ||
-      AppState.activeTab === "tab-notifikasi")
+      AppState.activeTab === "tab-notifikasi" ||
+      AppState.activeTab === "tab-profil")
   ) {
     switchTab("tab-dashboard");
   }
@@ -227,8 +228,160 @@ function initThemeToggle() {
   updateLabels();
 }
 
+function requiresProfileCompletion(user) {
+  if (!user) return false;
+  const role = String(user.role || "").toLowerCase();
+  if (role === "admin" || role === "petugas") return false;
+  return !user.profile_completed;
+}
+
+function setProfileEditMode(isEditing, isComplete) {
+  const namaEl = document.getElementById("profil-nama");
+  const jknEl = document.getElementById("profil-no-jkn");
+  const hpEl = document.getElementById("profil-no-hp");
+  const instansiEl = document.getElementById("profil-instansi");
+  const kecEl = document.getElementById("profil-kecamatan");
+  const saveBtn = document.getElementById("btn-save-profil");
+  const editBtn = document.getElementById("btn-edit-profil");
+  const cancelBtn = document.getElementById("btn-cancel-edit-profil");
+
+  const locked = isComplete && !isEditing;
+  [namaEl, jknEl, hpEl, instansiEl].forEach((el) => {
+    if (el) el.readOnly = locked;
+  });
+  if (kecEl) kecEl.disabled = locked;
+
+  if (saveBtn) saveBtn.style.display = locked ? "none" : "inline-flex";
+  if (editBtn) editBtn.style.display = locked ? "inline-flex" : "none";
+  if (cancelBtn) cancelBtn.style.display = isComplete && isEditing ? "inline-flex" : "none";
+}
+
+function populateProfileForm(user) {
+  const namaEl = document.getElementById("profil-nama");
+  const emailEl = document.getElementById("profil-email");
+  const jknEl = document.getElementById("profil-no-jkn");
+  const hpEl = document.getElementById("profil-no-hp");
+  const instansiEl = document.getElementById("profil-instansi");
+  const kecEl = document.getElementById("profil-kecamatan");
+  const badgeEl = document.getElementById("profile-status-badge");
+  const bannerEl = document.getElementById("profile-status-banner");
+
+  if (namaEl) namaEl.value = user?.nama || "";
+  if (emailEl) emailEl.value = user?.email || "";
+  if (jknEl) jknEl.value = user?.no_jkn || "";
+  if (hpEl) hpEl.value = user?.no_hp || "";
+  if (instansiEl) instansiEl.value = user?.instansi || "";
+  if (kecEl) kecEl.value = user?.kecamatan || "";
+
+  const isComplete = Boolean(user?.profile_completed);
+  setProfileEditMode(false, isComplete);
+
+  if (badgeEl) {
+    badgeEl.textContent = isComplete ? "Profil Lengkap" : "Belum Lengkap";
+    badgeEl.className = isComplete ? "status-tag mendatang" : "status-tag";
+  }
+  if (bannerEl) {
+    bannerEl.classList.toggle("is-complete", isComplete);
+    bannerEl.classList.toggle("is-incomplete", !isComplete);
+    bannerEl.innerHTML = isComplete
+      ? '<i class="fa-solid fa-circle-check"></i><span>Data diri Anda sudah lengkap dan tersimpan.</span>'
+      : '<i class="fa-solid fa-circle-info"></i><span>Selamat datang! Karena Anda baru masuk dengan Google, lengkapi data diri di bawah ini terlebih dahulu untuk membuka menu lainnya.</span>';
+  }
+
+  // Isi otomatis form presensi jika profil sudah lengkap
+  if (isComplete) {
+    const pJkn = document.getElementById("presensi-no-jkn");
+    const pNama = document.getElementById("presensi-nama");
+    const pInst = document.getElementById("presensi-instansi");
+    const pHp = document.getElementById("presensi-hp");
+    if (pJkn && !pJkn.value) pJkn.value = user.no_jkn || "";
+    if (pNama && !pNama.value) pNama.value = user.nama || "";
+    if (pInst && !pInst.value) pInst.value = user.instansi || "";
+    if (pHp && !pHp.value) pHp.value = user.no_hp || "";
+  }
+}
+
+function initProfileForm() {
+  const form = document.getElementById("form-profil");
+  const feedbackEl = document.getElementById("profil-feedback");
+  const editBtn = document.getElementById("btn-edit-profil");
+  const cancelBtn = document.getElementById("btn-cancel-edit-profil");
+  if (!form) return;
+
+  editBtn?.addEventListener("click", () => {
+    if (feedbackEl) {
+      feedbackEl.textContent = "";
+      feedbackEl.className = "profile-feedback";
+    }
+    setProfileEditMode(true, Boolean(window.AuthState?.user?.profile_completed));
+    document.getElementById("profil-nama")?.focus();
+  });
+
+  cancelBtn?.addEventListener("click", () => {
+    if (feedbackEl) {
+      feedbackEl.textContent = "";
+      feedbackEl.className = "profile-feedback";
+    }
+    populateProfileForm(window.AuthState?.user);
+  });
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    if (feedbackEl) {
+      feedbackEl.textContent = "";
+      feedbackEl.className = "profile-feedback";
+    }
+
+    const payload = {
+      nama: document.getElementById("profil-nama")?.value.trim() || "",
+      no_jkn: document.getElementById("profil-no-jkn")?.value.trim() || "",
+      no_hp: document.getElementById("profil-no-hp")?.value.trim() || "",
+      instansi: document.getElementById("profil-instansi")?.value.trim() || "",
+      kecamatan: document.getElementById("profil-kecamatan")?.value.trim() || "",
+    };
+
+    try {
+      const { res, data } = await window.authFetch("api/profile.php", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+
+      if (!res.ok) {
+        throw new Error(data.error || "Gagal menyimpan data diri");
+      }
+
+      if (window.AuthState) {
+        window.AuthState.user = data.user || window.AuthState.user;
+      }
+      populateProfileForm(window.AuthState?.user);
+      syncAccountMenuUI(window.AuthState?.user);
+      document.dispatchEvent(new CustomEvent("sitra:auth-changed", { detail: window.AuthState?.user }));
+
+      if (feedbackEl) {
+        feedbackEl.textContent = data.message || "Data diri berhasil disimpan!";
+        feedbackEl.className = "profile-feedback is-success";
+      }
+    } catch (err) {
+      if (feedbackEl) {
+        feedbackEl.textContent = err instanceof Error ? err.message : "Gagal menyimpan data diri";
+        feedbackEl.className = "profile-feedback is-error";
+      }
+    }
+  });
+}
+
 function switchTab(tabId) {
-  const isAdmin = window.AuthState?.user?.role === "admin";
+  const currentUser = window.AuthState?.user;
+  const isAdmin = currentUser?.role === "admin";
+
+  if (requiresProfileCompletion(currentUser) && tabId !== "tab-profil") {
+    tabId = "tab-profil";
+    const feedbackEl = document.getElementById("profil-feedback");
+    if (feedbackEl) {
+      feedbackEl.textContent = "Harap lengkapi dan simpan data diri Anda terlebih dahulu sebelum membuka menu lain.";
+      feedbackEl.className = "profile-feedback is-error";
+    }
+  }
 
   if (tabId === "tab-admin-rekap" && !isAdmin) {
     tabId = "tab-dashboard";
@@ -237,7 +390,8 @@ function switchTab(tabId) {
   if (
     (tabId === "tab-pengajuan" ||
       tabId === "tab-presensi" ||
-      tabId === "tab-notifikasi") &&
+      tabId === "tab-notifikasi" ||
+      tabId === "tab-profil") &&
     isAdmin
   ) {
     tabId = "tab-dashboard";
@@ -970,6 +1124,7 @@ document.addEventListener("DOMContentLoaded", () => {
   initTabs();
   initModal();
   initForms();
+  initProfileForm();
   initFilters();
   initAdminExports();
   initNotificationActions();
@@ -982,10 +1137,16 @@ document.addEventListener("DOMContentLoaded", () => {
 
 document.addEventListener("sitra:auth-changed", (e) => {
   const user = e.detail;
+  syncRoleVisibility(user);
   syncAccountMenuUI(user);
+  populateProfileForm(user);
   renderBpjsNotifications();
   if (!user) {
     switchTab("tab-dashboard");
+    return;
+  }
+  if (requiresProfileCompletion(user)) {
+    switchTab("tab-profil");
     return;
   }
   if (user.role === "admin") {

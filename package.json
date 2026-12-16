@@ -1,0 +1,8 @@
+{
+    "name": "sitra-bpjs-nunukan",
+    "private": true,
+    "scripts": {
+        "setup": "php database/setup_db.php",
+        "dev": "php database/setup_db.php && php -S localhost:8000"
+    }
+}

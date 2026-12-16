@@ -1,29 +1,29 @@
 // js/auth-security.js
+const GOOGLE_CLIENT_ID = "736068599753-f668p9g2rubfkj7lkotkq25gf24utr7p.apps.googleusercontent.com";
+
 const AuthState = {
   user: null,
   csrfToken: null,
 };
 window.AuthState = AuthState;
 
-function setAuthGateMode(mode = "login") {
-  const loginPanel = document.querySelector("[data-auth-panel='login']");
-  const registerPanel = document.querySelector("[data-auth-panel='register']");
-  const tabLogin = document.querySelector("[data-auth-mode='login']");
-  const tabRegister = document.querySelector("[data-auth-mode='register']");
+function setAuthGateMode(mode = "visitor") {
+  const visitorPanel = document.querySelector("[data-auth-panel='visitor']");
+  const adminPanel = document.querySelector("[data-auth-panel='admin']");
+  const tabVisitor = document.querySelector("[data-auth-mode='visitor']");
+  const tabAdmin = document.querySelector("[data-auth-mode='admin']");
   const loginErr = document.querySelector("[data-login-error]");
-  const regErr = document.querySelector("[data-register-error]");
-  const regOk = document.querySelector("[data-register-success]");
+  const googleErr = document.querySelector("[data-google-error]");
 
   if (loginErr) loginErr.textContent = "";
-  if (regErr) regErr.textContent = "";
-  if (regOk) regOk.textContent = "";
+  if (googleErr) googleErr.textContent = "";
 
-  const isRegister = mode === "register";
-  if (loginPanel) loginPanel.style.display = isRegister ? "none" : "";
-  if (registerPanel) registerPanel.style.display = isRegister ? "" : "none";
+  const isAdminMode = mode === "admin";
+  if (visitorPanel) visitorPanel.style.display = isAdminMode ? "none" : "";
+  if (adminPanel) adminPanel.style.display = isAdminMode ? "" : "none";
 
-  if (tabLogin) tabLogin.classList.toggle("is-active", !isRegister);
-  if (tabRegister) tabRegister.classList.toggle("is-active", isRegister);
+  if (tabVisitor) tabVisitor.classList.toggle("is-active", !isAdminMode);
+  if (tabAdmin) tabAdmin.classList.toggle("is-active", isAdminMode);
 }
 
 function isAdminUser() {
@@ -76,20 +76,70 @@ async function loginUser(email, password) {
   return AuthState.user;
 }
 
-async function registerUser(nama, email, password) {
-  const res = await fetch("api/register.php", {
+async function loginWithGoogleCredential(credential) {
+  const res = await fetch("api/google-login.php", {
     method: "POST",
     credentials: "same-origin",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ nama, email, password }),
+    body: JSON.stringify({ credential }),
   });
   const data = await res.json().catch(() => ({}));
 
   if (!res.ok) {
-    throw new Error(data.error || "Pendaftaran gagal");
+    throw new Error(data.error || `Gagal masuk dengan Google (HTTP ${res.status})`);
   }
 
-  return data;
+  AuthState.user = data.user || null;
+  if (typeof data.csrf_token === "string" && data.csrf_token !== "") {
+    AuthState.csrfToken = data.csrf_token;
+  }
+
+  renderAuthUI();
+  document.dispatchEvent(new CustomEvent("sitra:auth-changed", { detail: AuthState.user }));
+  return AuthState.user;
+}
+
+function initGoogleSignIn(attempt = 0) {
+  const container = document.getElementById("google-signin-btn");
+  const googleErrEl = document.querySelector("[data-google-error]");
+  if (!container) return;
+
+  const googleAccounts = window.google?.accounts?.id;
+  if (!googleAccounts) {
+    if (attempt < 25) {
+      setTimeout(() => initGoogleSignIn(attempt + 1), 200);
+    } else if (googleErrEl) {
+      googleErrEl.textContent = "Layanan Google Sign-In gagal dimuat. Periksa koneksi internet Anda.";
+    }
+    return;
+  }
+
+  googleAccounts.initialize({
+    client_id: GOOGLE_CLIENT_ID,
+    callback: async (response) => {
+      if (googleErrEl) googleErrEl.textContent = "";
+      try {
+        if (!response || !response.credential) {
+          throw new Error("Kredensial Google tidak diterima");
+        }
+        await loginWithGoogleCredential(response.credential);
+      } catch (err) {
+        if (googleErrEl) {
+          googleErrEl.textContent = err instanceof Error ? err.message : "Gagal masuk dengan Google";
+        }
+      }
+    },
+  });
+
+  container.innerHTML = "";
+  googleAccounts.renderButton(container, {
+    theme: "outline",
+    size: "large",
+    text: "signin_with",
+    shape: "pill",
+    locale: "id",
+    width: 300,
+  });
 }
 
 async function logoutUser() {
@@ -110,7 +160,7 @@ async function logoutUser() {
 
   AuthState.user = null;
   AuthState.csrfToken = null;
-  setAuthGateMode("login");
+  setAuthGateMode("visitor");
   renderAuthUI();
   document.dispatchEvent(new CustomEvent("sitra:auth-changed", { detail: null }));
 
@@ -205,15 +255,9 @@ function renderAuthUI() {
 }
 
 function bindAuthEvents() {
-  document.querySelectorAll("[data-auth-mode]").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      setAuthGateMode(btn.getAttribute("data-auth-mode") || "login");
-    });
-  });
-
   const loginForm = document.querySelector("[data-login-form]");
   const loginErrorEl = document.querySelector("[data-login-error]");
-  const regSuccessEl = document.querySelector("[data-register-success]");
+  const isAdminPage = Boolean(document.querySelector("[data-admin-gate]"));
 
   if (loginForm) {
     loginForm.addEventListener("submit", async (e) => {
@@ -227,43 +271,12 @@ function bindAuthEvents() {
       try {
         await loginUser(email, password);
         loginForm.reset();
+        if (isAdminPage) {
+          window.location.href = "index.html";
+        }
       } catch (err) {
         if (loginErrorEl) {
           loginErrorEl.textContent = err instanceof Error ? err.message : "Gagal masuk";
-        }
-      }
-    });
-  }
-
-  const registerForm = document.querySelector("[data-register-form]");
-  const registerErrorEl = document.querySelector("[data-register-error]");
-
-  if (registerForm) {
-    registerForm.addEventListener("submit", async (e) => {
-      e.preventDefault();
-      if (registerErrorEl) registerErrorEl.textContent = "";
-      if (regSuccessEl) regSuccessEl.textContent = "";
-
-      const formData = new FormData(registerForm);
-      const nama = String(formData.get("nama") || "").trim();
-      const email = String(formData.get("email") || "").trim();
-      const password = String(formData.get("password") || "");
-
-      try {
-        const resData = await registerUser(nama, email, password);
-        registerForm.reset();
-        setAuthGateMode("login");
-        if (regSuccessEl) {
-          regSuccessEl.textContent =
-            resData.message || "Akun berhasil dibuat. Silakan login.";
-        }
-        const loginEmailInput = loginForm?.querySelector('input[name="email"]');
-        if (loginEmailInput) {
-          loginEmailInput.value = email;
-        }
-      } catch (err) {
-        if (registerErrorEl) {
-          registerErrorEl.textContent = err instanceof Error ? err.message : "Gagal mendaftar";
         }
       }
     });
@@ -283,7 +296,15 @@ function bindAuthEvents() {
 }
 
 document.addEventListener("DOMContentLoaded", async () => {
-  setAuthGateMode("login");
+  const isAdminPage = Boolean(document.querySelector("[data-admin-gate]"));
   bindAuthEvents();
-  await fetchMe();
+
+  if (!isAdminPage) {
+    initGoogleSignIn();
+  }
+
+  const user = await fetchMe();
+  if (isAdminPage && user && ["admin", "petugas"].includes(String(user.role || "").toLowerCase())) {
+    window.location.href = "index.html";
+  }
 });
